@@ -11,12 +11,16 @@ sealed class FolderWalk
   const long SharedFileCheckFrom = 16 * 1024;
   // Folder lists can be stale for a file that is being written, so large files are asked directly.
   const long ExactSizeFrom = 64 * 1024 * 1024;
+  // A damaged FAT or exFAT drive can hold folders that contain themselves. These end such a walk;
+  // no sound drive comes near them.
+  const int DeepestFolder = 256, MostFolders = 2_000_000;
 
   readonly struct Pending
   {
-    public Pending(string path, FolderNode node) => (Path, Node) = (path, node);
+    public Pending(string path, FolderNode node, int depth) => (Path, Node, Depth) = (path, node, depth);
     public readonly string Path;
     public readonly FolderNode Node;
+    public readonly int Depth;
   }
 
   readonly FolderNode root;
@@ -25,11 +29,13 @@ sealed class FolderWalk
   readonly Stack<Pending> waiting = new();
   readonly List<Pending> postponed = new();
   readonly SeenFiles seenFiles = new();
-  int working;
+  readonly int deepest, most;
+  int working, folders;
   bool isDone;
 
-  public FolderWalk(FolderNode root, Largest<LargeFile> largest, bool canShareFiles)
+  public FolderWalk(FolderNode root, Largest<LargeFile> largest, bool canShareFiles, int deepest = DeepestFolder, int most = MostFolders)
   {
+    (this.deepest, this.most) = (deepest, most);
     this.root = root;
     this.largest = largest;
     this.canShareFiles = canShareFiles;
@@ -37,7 +43,7 @@ sealed class FolderWalk
 
   public void Run(CancellationToken cancel)
   {
-    waiting.Push(new Pending(root.Name, root));
+    waiting.Push(new Pending(root.Name, root, 0));
     var threads = Enumerable.Range(0, ThreadCount)
       .Select(_ => new Thread(() => Work(cancel)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }).ToList();
     threads.ForEach(thread => thread.Start());
@@ -111,7 +117,8 @@ sealed class FolderWalk
       if (cursor.IsFolder)
       {
         string name = cursor.Name;
-        found.Add(new Pending(PathText.Join(item.Path, name), new FolderNode(name, item.Node)));
+        if (item.Depth >= deepest || Interlocked.Increment(ref folders) > most) item.Node.IsUnreadable = true;
+        else found.Add(new Pending(PathText.Join(item.Path, name), new FolderNode(name, item.Node), item.Depth + 1));
         continue;
       }
 

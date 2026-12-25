@@ -53,14 +53,15 @@ sealed class FilingItem : INotifyPropertyChanged
 
 partial class FilingView : UserControl
 {
-  const double RowHeight = 36, HeadingOff = 76, HeadingOn = 71;
+  const double RowHeight = 36;
 
   Organizer? organizer;
   AssistantClient? client;
   AssistantSettings settings = new();
   List<FilingItem> items = new();
   CancellationTokenSource? asking;
-  bool isShowingSettings;
+  // The setup is put away until asked for, and files without a suggestion stay out of the list likewise.
+  bool isShowingSettings, isSettingUp, showsAll;
 
   public FilingView() => InitializeComponent();
 
@@ -95,6 +96,7 @@ partial class FilingView : UserControl
     progressText.Text = text;
     results.Visibility = Visibility.Collapsed;
     progress.Visibility = Visibility.Visible;
+    ShowActions();
   }
 
   public void Show(IReadOnlyList<Suggestion> suggestions, Places places)
@@ -102,7 +104,7 @@ partial class FilingView : UserControl
     foreach (var item in items) item.PropertyChanged -= OnItemChanged;
     items = suggestions.Select(suggestion => new FilingItem(suggestion, places)).ToList();
     foreach (var item in items) item.PropertyChanged += OnItemChanged;
-    rows.ItemsSource = items;
+    ShowRows();
     Say("");
     if (items.Count == 0)
     {
@@ -118,13 +120,45 @@ partial class FilingView : UserControl
 
   void ShowActions()
   {
-    int included = items.Count(item => item.IsIncluded);
-    title.Text = Wording.Files(items.Count);
+    int included = items.Count(item => item.IsIncluded), suggested = items.Count(item => item.CanInclude), others = items.Count - suggested;
+    title.Text = suggested == 0 ? "No suggestions" : Wording.Files(suggested);
+    moreButton.Content = $"{(showsAll ? "Hide" : "Show")} {others:N0} with no suggestion";
+    moreButton.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
+    columns.Visibility = suggested > 0 || showsAll ? Visibility.Visible : Visibility.Collapsed;
     fileButton.Content = $"File {included:N0}";
+    fileButton.Visibility = suggested > 0 ? Visibility.Visible : Visibility.Collapsed;
     fileButton.IsEnabled = included > 0 && !IsAsking;
+    // Nothing to ask about while the files are still being read.
     askButton.Content = IsAsking ? "Stop" : $"Ask {settings.Info.Name}";
-    askButton.Visibility = settings.IsOn ? Visibility.Visible : Visibility.Collapsed;
+    askButton.Visibility = IsAsking || settings.IsOn && results.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     askButton.IsEnabled = IsAsking || settings.IsReady;
+    ShowAssistant();
+  }
+
+  // Which assistant is on and what it would be sent, seen whether or not the setup is open.
+  void ShowAssistant()
+  {
+    string name = settings.Info.Name;
+    if (settings.Provider == Provider.Custom && Uri.TryCreate(settings.Address, UriKind.Absolute, out var server)) name += " at " + server.Authority;
+    assistantName.Text = name;
+    keyState.Text = !settings.IsOn ? "" : !settings.IsReady ? settings.Model.Length == 0 ? "No model" : "No key"
+      : settings.SendsText ? "Sends names and the start of each document" : "Sends names only";
+    setupButton.Content = isSettingUp ? "Close" : settings.IsOn ? "Change" : "Set up";
+    System.Windows.Automation.AutomationProperties.SetName(setupButton, $"{setupButton.Content} assistant settings");
+  }
+
+  void ShowRows()
+  {
+    var selected = rows.SelectedItem;
+    rows.ItemsSource = showsAll ? items : items.Where(item => item.CanInclude).ToList();
+    rows.SelectedItem = selected;
+  }
+
+  void OnShowMore(object sender, RoutedEventArgs click)
+  {
+    showsAll = !showsAll;
+    ShowRows();
+    ShowActions();
   }
 
   void Say(string text, string count = "") => (status.Text, statusCount.Text) = (text, count);
@@ -150,7 +184,7 @@ partial class FilingView : UserControl
 
     using var stop = asking = new CancellationTokenSource();
     string name = settings.Info.Name;
-    assistant.IsEnabled = false;
+    setup.IsEnabled = false;
     Say($"Asking {name}", $"0 of {asked.Count:N0}");
     ShowActions();
     try
@@ -168,20 +202,28 @@ partial class FilingView : UserControl
     finally
     {
       asking = null;
-      assistant.IsEnabled = true;
+      setup.IsEnabled = true;
       foreach (var (item, had) in asked) item.Reread(had);
+      ShowRows();
       ShowActions();
     }
   }
 
   // Settings
 
+  void OnSetup(object sender, RoutedEventArgs click)
+  {
+    Commit();
+    isSettingUp = !isSettingUp;
+    ShowSettings();
+  }
+
   void ShowSettings()
   {
     isShowingSettings = true;
     bool isCustom = settings.Provider == Provider.Custom;
+    setup.Visibility = isSettingUp ? Visibility.Visible : Visibility.Collapsed;
     details.Visibility = settings.IsOn ? Visibility.Visible : Visibility.Collapsed;
-    heading.Height = settings.IsOn ? HeadingOn : HeadingOff;
     addressPart.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
     model.Text = settings.Model;
     address.Text = settings.Address;
@@ -199,7 +241,6 @@ partial class FilingView : UserControl
     savedKey.Visibility = isSaved ? Visibility.Visible : Visibility.Collapsed;
     keyButton.Content = isSaved ? "Forget" : "Save";
     keyButton.IsEnabled = isSaved || key.SecurePassword.Length > 0;
-    keyState.Text = !settings.IsOn ? "" : !isSaved && settings.Provider != Provider.Custom ? "No key" : settings.SendsText ? isSaved ? "Key saved" : "" : "Names only";
   }
 
   bool Store(Action<AssistantStore> change)
@@ -263,7 +304,7 @@ partial class FilingView : UserControl
     if (isShowingSettings) return;
     (settings.SendsText, settings.SuggestsNames) = (sendsText.IsChecked == true, suggestsNames.IsChecked == true);
     Store(store => store.Save(settings));
-    ShowKey();
+    ShowActions();
   }
 
   void OnKeyChanged(object sender, RoutedEventArgs change) => ShowKey();

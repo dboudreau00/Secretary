@@ -28,7 +28,7 @@ partial class LargestView : UserControl
   public LargestView()
   {
     InitializeComponent();
-    Theme.Changed += () => Show(shown);
+    Theme.Changed += Repaint;
   }
 
   public event Action<string>? ShowRequested;
@@ -36,8 +36,18 @@ partial class LargestView : UserControl
   public void Show(IReadOnlyList<LargeFile> largest)
   {
     shown = largest;
-    files.ItemsSource = largest.Select(file => new LargeFileItem(file)).ToList();
+    (progressText.Text, progressCount.Text) = (largest.Count == 0 ? "No files" : "", "");
+    Repaint();
   }
+
+  public void ShowProgress(string text, string count)
+  {
+    shown = Array.Empty<LargeFile>();
+    (progressText.Text, progressCount.Text) = (text, count);
+    Repaint();
+  }
+
+  void Repaint() => files.ItemsSource = shown.Select(file => new LargeFileItem(file)).ToList();
 
   void ShowSelected()
   {

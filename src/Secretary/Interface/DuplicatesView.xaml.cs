@@ -5,7 +5,7 @@ using Secretary.Core;
 
 namespace Secretary.Interface;
 
-// One copy of a file. The first copy's row also carries the file's name, size, count and action.
+// One copy of a file. The first copy's row also carries the file's name, size and action.
 sealed class CopyItem
 {
   readonly FileCopy copy;
@@ -14,51 +14,34 @@ sealed class CopyItem
   public CopyItem(CopySet set, FileCopy copy, bool isFirst, bool hasGap, Places places)
   {
     (Set, this.copy, this.isFirst, HasGap) = (set, copy, isFirst, hasGap);
-    Folder = places.Shorten(System.IO.Path.GetDirectoryName(copy.Path)!);
+    // A copy under another name shows it, so two copies in one folder can be told apart.
+    string folder = places.Shorten(System.IO.Path.GetDirectoryName(copy.Path)!), name = System.IO.Path.GetFileName(copy.Path);
+    Where = string.Equals(name, set.Name, StringComparison.OrdinalIgnoreCase) ? folder : System.IO.Path.Combine(folder, name);
   }
 
   public CopySet Set { get; }
   public bool HasGap { get; }
   public string Path => copy.Path;
-  public string Folder { get; }
+  public string Where { get; }
   public string Name => isFirst ? Set.Name : "";
   public string SizeText => isFirst ? Wording.Bytes(Set.Size) : "";
-  public string CountText => isFirst ? Set.Copies.Count.ToString("N0") : "";
-  public string Changed => DateTime.FromFileTimeUtc(Math.Max(0, copy.LastWrite)).ToLocalTime().ToString("d MMM yyyy");
   public bool IsSetAside => copy.State == CopyState.SetAside;
-  public string State => copy.State switch { CopyState.Stays => "Stays", CopyState.SetAside => "Set aside", _ => "In a folder" };
+  public string State => IsSetAside ? "Set aside" : "Stays";
+  // A tick or an arrow.
+  public string Mark => IsSetAside ? "\uE72A" : "\uE73E";
   public string? Action => isFirst && Set.Movable > 0 ? $"Set aside {Wording.Copies(Set.Movable)}" : null;
   public string ActionSpoken => $"{Action} of {Set.Name}";
-  public string Spoken => $"{Set.Name}, {Wording.Bytes(Set.Size)}, {Wording.Copies(Set.Copies.Count)}. In {Folder}, changed {Changed}. {State}";
+  public string Spoken => $"{Set.Name}, {Wording.Bytes(Set.Size)}, {Wording.Copies(Set.Copies.Count)}. In {Where}. {State}";
 }
 
 partial class DuplicatesView : UserControl
 {
-  const double NarrowBelow = 1100 - 56;
-
-  public DuplicatesView()
-  {
-    Fit(isNarrow: false);
-    InitializeComponent();
-    SizeChanged += (_, change) => Fit(change.NewSize.Width < NarrowBelow);
-  }
-
-  // A narrow window gives the name and the folder more of the row.
-  void Fit(bool isNarrow)
-  {
-    void Set(string column, double wide, double narrow) => Resources[column + "Width"] = new GridLength(isNarrow ? narrow : wide);
-    Set("Size", 86, 76);
-    Set("Count", 84, 60);
-    Set("Changed", 140, 110);
-    Set("State", 134, 100);
-    Set("Action", 162, 132);
-    Resources["FolderInset"] = new Thickness(isNarrow ? 16 : 36, 0, 16, 0);
-  }
+  public DuplicatesView() => InitializeComponent();
 
   IReadOnlyList<CopySet> shown = Array.Empty<CopySet>();
   Places? places;
 
-  public event Action<CopySet>? SetAsideRequested;
+  public event Action<IReadOnlyList<CopySet>>? SetAsideRequested;
   public event Action<string>? ShowRequested;
 
   public void ShowProgress(string text, string count)
@@ -99,6 +82,9 @@ partial class DuplicatesView : UserControl
     }
     title.Text = sets.Count == 1 ? "1 file has copies" : $"{sets.Count:N0} files have copies";
     total.Text = $"{Wording.Bytes(sets.Sum(set => set.Extra))} in copies";
+    int movable = sets.Sum(set => set.Movable);
+    allButton.Content = $"Set aside {Wording.Copies(movable)}";
+    allButton.Visibility = movable > 0 ? Visibility.Visible : Visibility.Collapsed;
     rows.ItemsSource = sets.SelectMany((set, number) =>
       set.Copies.Select((copy, index) => new CopyItem(set, copy, index == 0, index == 0 && number > 0, places))).ToList();
     progress.Visibility = Visibility.Collapsed;
@@ -107,8 +93,10 @@ partial class DuplicatesView : UserControl
 
   void OnSetAside(object sender, RoutedEventArgs click)
   {
-    if ((sender as FrameworkElement)?.DataContext is CopyItem item) SetAsideRequested?.Invoke(item.Set);
+    if ((sender as FrameworkElement)?.DataContext is CopyItem item) SetAsideRequested?.Invoke(new[] { item.Set });
   }
+
+  void OnSetAsideAll(object sender, RoutedEventArgs click) => SetAsideRequested?.Invoke(shown.Where(set => set.Movable > 0).ToList());
 
   void OnShow(object sender, RoutedEventArgs click)
   {

@@ -10,7 +10,7 @@ sealed class DiskScan
   const int LargestFilesKept = 300;
 
   readonly Largest<LargeFile> largest = new(LargestFilesKept);
-  readonly bool isNtfs, isMeasured;
+  readonly bool isNtfs, readsTable, isMeasured;
 
   public DiskScan(string root)
   {
@@ -18,6 +18,9 @@ sealed class DiskScan
     Capacity = drive.TotalSize;
     Free = drive.TotalFreeSpace;
     isNtfs = string.Equals(drive.DriveFormat, "NTFS", StringComparison.OrdinalIgnoreCase);
+    // The file table is read raw, by this elevated program. That is only for the disks built into the PC:
+    // what is on a stick or a USB disk is left to Windows to read.
+    readsTable = isNtfs && drive.DriveType == DriveType.Fixed && !DriveNative.IsExternal(root);
     Root = new FolderNode(root, null);
   }
 
@@ -39,10 +42,12 @@ sealed class DiskScan
 
   public void Run(CancellationToken cancel)
   {
-    if (!isMeasured && (!isNtfs || !NtfsTable.TryRead(@"\\.\" + Root.Name.TrimEnd('\\'), Root, largest, cancel)))
+    DriveNative.FailQuietly();
+    if (!isMeasured && (!readsTable || !NtfsTable.TryRead(@"\\.\" + Root.Name.TrimEnd('\\'), Root, largest, cancel)))
     {
       BackupPrivilege.Enable();
       new FolderWalk(Root, largest, isNtfs).Run(cancel);
+      if (Root.IsUnreadable) throw new IOException("Windows could not open the drive.");
     }
     IsFinished = !cancel.IsCancellationRequested;
   }

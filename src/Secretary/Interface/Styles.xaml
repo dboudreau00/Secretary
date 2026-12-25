@@ -193,10 +193,73 @@
     </Setter>
   </Style>
 
+  <!-- A tab with its number, taken from the tag. -->
+  <Style x:Key="Step" TargetType="RadioButton" BasedOn="{StaticResource Tab}">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid Background="Transparent">
+            <StackPanel Margin="0,6,0,9" Orientation="Horizontal">
+              <Border x:Name="Dot" Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center" BorderBrush="{DynamicResource InkSoft}" BorderThickness="1" CornerRadius="9">
+                <TextBlock x:Name="Number" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource InkSoft}" Text="{TemplateBinding Tag}" />
+              </Border>
+              <TextBlock x:Name="Label" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" Text="{TemplateBinding Content}" />
+            </StackPanel>
+            <Rectangle x:Name="Mark" Height="2" VerticalAlignment="Bottom" Fill="{DynamicResource Ink}" Visibility="Hidden" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+              <Setter TargetName="Dot" Property="Background" Value="{DynamicResource Ink}" />
+              <Setter TargetName="Dot" Property="BorderBrush" Value="{DynamicResource Ink}" />
+              <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Window}" />
+              <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="StepArrow" TargetType="Path">
+    <Setter Property="Data" Value="M0,0 L4,4 L0,8" />
+    <Setter Property="Stroke" Value="{DynamicResource InkSoft}" />
+    <Setter Property="Margin" Value="14,0,14,3" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- One half of a small two-way switch. -->
+  <Style x:Key="Segment" TargetType="RadioButton">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Fill" Background="Transparent" CornerRadius="3" Padding="10,2">
+            <TextBlock x:Name="Label" Foreground="{DynamicResource InkSoft}" Text="{TemplateBinding Content}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Hover}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Control}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="Drive" TargetType="RadioButton">
     <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Margin" Value="6,0,0,0" />
+    <Setter Property="Margin" Value="6,2,0,2" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">

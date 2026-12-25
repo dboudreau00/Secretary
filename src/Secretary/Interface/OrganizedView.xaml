@@ -5,23 +5,35 @@
     <DataTemplate DataType="{x:Type local:MoveItem}">
       <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="4*" />
           <ColumnDefinition Width="2*" />
           <ColumnDefinition Width="3*" />
-          <ColumnDefinition Width="80" />
-          <ColumnDefinition Width="190" />
+          <ColumnDefinition Width="150" />
         </Grid.ColumnDefinitions>
-        <TextBlock Margin="0,0,16,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-        <TextBlock Grid.Column="1" Margin="0,0,16,0" Style="{StaticResource Soft}" Text="{Binding From}" TextTrimming="CharacterEllipsis" ToolTip="{Binding From}" />
-        <TextBlock Grid.Column="2" Margin="0,0,16,0" Style="{StaticResource Soft}" Text="{Binding To}" TextTrimming="CharacterEllipsis" ToolTip="{Binding To}" />
-        <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{Binding SizeText}" />
-        <TextBlock Grid.Column="4" Margin="20,0,0,0" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
-        <Button x:Name="UndoButton" Grid.Column="4" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding Name, StringFormat=Undo {0}}" Click="OnUndoOne" Content="Undo" Style="{StaticResource QuietAction}" Visibility="Collapsed" />
+        <TextBlock Margin="0,0,12,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+        <TextBlock Grid.Column="1" Margin="0,0,12,0" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Route}">
+          <Run Text="{Binding From, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" /><Run Foreground="{DynamicResource Ink}" Text="{Binding Destination, Mode=OneWay}" />
+        </TextBlock>
+        <!-- The button keeps its place while hidden, so nothing shifts under the pointer. -->
+        <DockPanel Grid.Column="2">
+          <Button x:Name="UndoButton" Margin="8,-3,0,-3" AutomationProperties.AcceleratorKey="Ctrl+Z" AutomationProperties.Name="{Binding Name, StringFormat=Undo {0}}" Click="OnUndoOne" Content="Undo" DockPanel.Dock="Right" Style="{StaticResource QuietAction}" ToolTip="Ctrl+Z" Visibility="Hidden" />
+          <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Soft}" Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
+        </DockPanel>
       </Grid>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding CanUndo}" Value="True">
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding CanUndo}" Value="True" />
+            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+          </MultiDataTrigger.Conditions>
           <Setter TargetName="UndoButton" Property="Visibility" Value="Visible" />
-        </DataTrigger>
+        </MultiDataTrigger>
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding CanUndo}" Value="True" />
+            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+          </MultiDataTrigger.Conditions>
+          <Setter TargetName="UndoButton" Property="Visibility" Value="Visible" />
+        </MultiDataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
     <DataTemplate DataType="{x:Type local:SkippedItem}">
@@ -54,10 +66,19 @@
 
   <Grid Margin="0,18,0,0">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="248" />
+      <ColumnDefinition Width="Auto" />
       <ColumnDefinition />
     </Grid.ColumnDefinitions>
-    <ListBox x:Name="sections" Margin="-6,0,0,0" ItemContainerStyle="{StaticResource TableRow}" SelectionChanged="OnSectionChanged" Style="{StaticResource PlainList}">
+    <ListBox x:Name="sections" Width="254" Margin="-6,0,12,0" SelectionChanged="OnSectionChanged" Style="{StaticResource PlainList}">
+      <ListBox.ItemContainerStyle>
+        <Style BasedOn="{StaticResource TableRow}" TargetType="ListBoxItem">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSetApart}" Value="True">
+              <Setter Property="Margin" Value="0,16,0,0" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate>
         <DataTemplate>
           <DockPanel Background="Transparent">
@@ -68,26 +89,13 @@
       </ListBox.ItemTemplate>
     </ListBox>
 
-    <Border Grid.Column="1" Margin="12,0,0,0" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="4,12,4,8">
+    <Border Grid.Column="1" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="4,12,4,8">
       <DockPanel>
         <DockPanel Margin="16,0,14,10" DockPanel.Dock="Top">
-          <Button x:Name="sectionAction" Click="OnUndoAll" Content="Undo all" DockPanel.Dock="Right" Style="{StaticResource Action}" />
+          <Button x:Name="sectionAction" Click="OnUndoAll" Content="Undo all" DockPanel.Dock="Right" Style="{StaticResource Action}" Visibility="Collapsed" />
           <TextBlock x:Name="sectionTitle" VerticalAlignment="Center" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" />
         </DockPanel>
-        <Grid x:Name="moveHeadings" Margin="16,0,22,8" DockPanel.Dock="Top">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="4*" />
-            <ColumnDefinition Width="2*" />
-            <ColumnDefinition Width="3*" />
-            <ColumnDefinition Width="80" />
-            <ColumnDefinition Width="190" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Style="{StaticResource Soft}" Text="Name" />
-          <TextBlock Grid.Column="1" Style="{StaticResource Soft}" Text="From" />
-          <TextBlock Grid.Column="2" Style="{StaticResource Soft}" Text="To" />
-          <TextBlock Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="Size" />
-        </Grid>
-        <Grid x:Name="skippedHeadings" Margin="16,0,22,8" DockPanel.Dock="Top">
+        <Grid x:Name="skippedHeadings" Margin="16,0,22,8" DockPanel.Dock="Top" Visibility="Collapsed">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="4*" />
             <ColumnDefinition Width="3*" />
@@ -97,7 +105,7 @@
           <TextBlock Grid.Column="1" Style="{StaticResource Soft}" Text="Folder" />
           <TextBlock Grid.Column="2" Style="{StaticResource Soft}" Text="Why" />
         </Grid>
-        <Grid x:Name="findHeadings" Margin="16,0,22,8" DockPanel.Dock="Top">
+        <Grid x:Name="findHeadings" Margin="16,0,22,8" DockPanel.Dock="Top" Visibility="Collapsed">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="5*" />
             <ColumnDefinition Width="3*" />
@@ -109,7 +117,11 @@
           <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="Size" />
         </Grid>
         <Grid>
-          <ListBox x:Name="rows" KeyDown="OnRowKeyDown" MouseDoubleClick="OnRowDoubleClick" ItemContainerStyle="{StaticResource TableRow}" Style="{StaticResource TableList}" />
+          <ListBox x:Name="rows" KeyDown="OnRowKeyDown" MouseDoubleClick="OnRowDoubleClick" ItemContainerStyle="{StaticResource TableRow}" Style="{StaticResource TableList}">
+            <ListBox.CommandBindings>
+              <CommandBinding Command="ApplicationCommands.Undo" Executed="OnUndoSelected" />
+            </ListBox.CommandBindings>
+          </ListBox>
           <TextBlock x:Name="empty" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Soft}" />
         </Grid>
       </DockPanel>

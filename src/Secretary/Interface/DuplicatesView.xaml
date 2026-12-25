@@ -35,26 +35,10 @@
     <Grid>
       <DockPanel x:Name="results" Visibility="Collapsed">
         <DockPanel Height="36" Margin="16,0,22,8" DockPanel.Dock="Top" AutomationProperties.LiveSetting="Polite">
-          <TextBlock x:Name="total" DockPanel.Dock="Right" Style="{StaticResource SheetTitle}" />
-          <TextBlock x:Name="title" Style="{StaticResource SheetTitle}" />
+          <Button x:Name="allButton" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnSetAsideAll" DockPanel.Dock="Right" Style="{StaticResource PrimaryAction}" />
+          <TextBlock x:Name="title" DockPanel.Dock="Left" Style="{StaticResource SheetTitle}" />
+          <TextBlock x:Name="total" Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" />
         </DockPanel>
-        <Grid Margin="16,0,22,8" DockPanel.Dock="Top">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="254*" />
-            <ColumnDefinition Width="{DynamicResource SizeWidth}" />
-            <ColumnDefinition Width="{DynamicResource CountWidth}" />
-            <ColumnDefinition Width="318*" />
-            <ColumnDefinition Width="{DynamicResource ChangedWidth}" />
-            <ColumnDefinition Width="{DynamicResource StateWidth}" />
-            <ColumnDefinition Width="{DynamicResource ActionWidth}" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource Soft}" Text="Name" />
-          <TextBlock Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="One copy" />
-          <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="Copies" />
-          <TextBlock Grid.Column="3" Margin="{DynamicResource FolderInset}" Style="{StaticResource Soft}" Text="Folder" />
-          <TextBlock Grid.Column="4" Style="{StaticResource Soft}" Text="Changed" />
-          <TextBlock Grid.Column="5" Style="{StaticResource Soft}" Text="State" />
-        </Grid>
         <ListBox x:Name="rows" KeyDown="OnKeyDown" MouseDoubleClick="OnDoubleClick" ItemContainerStyle="{StaticResource CopyRow}" Style="{StaticResource TableList}">
           <ListBox.ContextMenu>
             <ContextMenu>
@@ -66,25 +50,25 @@
             <DataTemplate>
               <Grid Background="Transparent" ToolTip="{Binding Path}" ToolTipService.InitialShowDelay="700">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="254*" />
-                  <ColumnDefinition Width="{DynamicResource SizeWidth}" />
-                  <ColumnDefinition Width="{DynamicResource CountWidth}" />
-                  <ColumnDefinition Width="318*" />
-                  <ColumnDefinition Width="{DynamicResource ChangedWidth}" />
-                  <ColumnDefinition Width="{DynamicResource StateWidth}" />
-                  <ColumnDefinition Width="{DynamicResource ActionWidth}" />
+                  <ColumnDefinition Width="3*" />
+                  <ColumnDefinition Width="80" />
+                  <ColumnDefinition Width="120" />
+                  <ColumnDefinition Width="5*" />
+                  <ColumnDefinition Width="150" />
                 </Grid.ColumnDefinitions>
                 <TextBlock VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                <TextBlock VerticalAlignment="Center" Grid.Column="1" HorizontalAlignment="Right" Text="{Binding SizeText}" />
-                <TextBlock VerticalAlignment="Center" Grid.Column="2" HorizontalAlignment="Right" Text="{Binding CountText}" />
-                <TextBlock VerticalAlignment="Center" Grid.Column="3" Margin="{DynamicResource FolderInset}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
-                <TextBlock VerticalAlignment="Center" Grid.Column="4" Style="{StaticResource Soft}" Text="{Binding Changed}" />
-                <TextBlock VerticalAlignment="Center" x:Name="State" Grid.Column="5" Style="{StaticResource Soft}" Text="{Binding State}" />
-                <Button x:Name="Action" Grid.Column="6" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding ActionSpoken}" Click="OnSetAside" Content="{Binding Action}" Style="{StaticResource QuietAction}" />
+                <TextBlock VerticalAlignment="Center" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="{Binding SizeText}" />
+                <TextBlock x:Name="Mark" Grid.Column="2" Margin="24,0,0,0" HorizontalAlignment="Left" Style="{StaticResource Icon}" Foreground="{DynamicResource Ink}" Text="{Binding Mark}" />
+                <TextBlock x:Name="State" Grid.Column="2" Margin="46,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding State}" />
+                <TextBlock x:Name="Where" Grid.Column="3" Margin="0,0,16,0" VerticalAlignment="Center" Text="{Binding Where}" TextTrimming="CharacterEllipsis" />
+                <Button x:Name="Action" Grid.Column="4" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding ActionSpoken}" Click="OnSetAside" Content="{Binding Action}" Foreground="{DynamicResource InkSoft}" Style="{StaticResource QuietAction}" />
               </Grid>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsSetAside}" Value="True">
-                  <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Ink}" />
+                  <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource InkSoft}" />
+                  <Setter TargetName="State" Property="Foreground" Value="{DynamicResource InkSoft}" />
+                  <Setter TargetName="State" Property="FontWeight" Value="Normal" />
+                  <Setter TargetName="Where" Property="Foreground" Value="{DynamicResource InkSoft}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Action}" Value="{x:Null}">
                   <Setter TargetName="Action" Property="Visibility" Value="Collapsed" />

@@ -230,15 +230,23 @@ static class Duplicates
   }
 
   // Nothing is set aside unless a copy that stays is still there, unchanged.
-  public static Plan Plan(CopySet set, Places places, Planner planner)
-  {
-    var wanted = set.Copies.Where(copy => copy.State == CopyState.SetAside)
-      .Select(copy => new WantedMove(copy.Path, places.DuplicatesFolder, Path.GetFileName(copy.Path), set.Kind == FileKind.Installers, set.Size, copy.LastWrite))
-      .ToList();
-    if (set.Copies.Any(copy => copy.State != CopyState.SetAside && IsUnchanged(copy, set.Size))) return planner.PlanMoves(wanted);
+  public static Plan Plan(CopySet set, Places places, Planner planner) => Plan(new[] { set }, places, planner);
 
-    var plan = new Plan();
-    plan.Skipped.AddRange(wanted.Select(move => new SkippedFile(move.Source, SkipReason.Changed)));
+  // One planner for all the sets, so two files of one name are never given the same new path.
+  public static Plan Plan(IReadOnlyList<CopySet> sets, Places places, Planner planner)
+  {
+    var wanted = new List<WantedMove>();
+    var changed = new List<SkippedFile>();
+    foreach (var set in sets)
+    {
+      var moving = set.Copies.Where(copy => copy.State == CopyState.SetAside)
+        .Select(copy => new WantedMove(copy.Path, places.DuplicatesFolder, Path.GetFileName(copy.Path), set.Kind == FileKind.Installers, set.Size, copy.LastWrite));
+      // Nothing of a set moves unless a copy that stays is still there as it was found.
+      if (set.Copies.Any(copy => copy.State != CopyState.SetAside && IsUnchanged(copy, set.Size))) wanted.AddRange(moving);
+      else changed.AddRange(moving.Select(move => new SkippedFile(move.Source, SkipReason.Changed)));
+    }
+    var plan = planner.PlanMoves(wanted);
+    plan.Skipped.AddRange(changed);
     return plan;
   }
 
