@@ -1,0 +1,128 @@
+<UserControl x:Class="Secretary.Interface.DiskView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Secretary.Interface">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Row">
+      <Grid Background="Transparent" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="700">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="24" />
+          <ColumnDefinition />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="16" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Glyph}" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="2" Margin="12,0,0,0" Text="{Binding SizeText}" />
+        <TextBlock x:Name="Arrow" Grid.Column="3" HorizontalAlignment="Right" FontSize="9" Style="{StaticResource Icon}" Text="&#xE76C;" Visibility="Hidden" />
+        <local:KindBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Height="6" Margin="0,6,0,0" Sizes="{Binding Sizes}" Whole="{Binding Whole}" />
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding CanOpen}" Value="True">
+          <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Column">
+      <Border x:Name="Paper" Width="{Binding ColumnWidth, RelativeSource={RelativeSource AncestorType=local:DiskView}}" Background="{DynamicResource Sheet}">
+        <ListBox x:Name="List" Padding="0,6" ItemContainerStyle="{StaticResource ColumnRow}" ItemTemplate="{StaticResource Row}" ItemsSource="{Binding Rows}"
+                 KeyDown="OnColumnKeyDown" MouseDoubleClick="OnRowDoubleClick" PreviewKeyDown="OnColumnPreviewKeyDown" PreviewMouseLeftButtonUp="OnRowClick"
+                 SelectedItem="{Binding Selected}" Style="{StaticResource PlainList}">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Click="OnShowSelected" Header="Show in Explorer" />
+              <MenuItem Click="OnCopySelected" Header="Copy path" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+        </ListBox>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsRaised}" Value="True">
+          <Setter TargetName="Paper" Property="Background" Value="{DynamicResource SheetRaised}" />
+          <Setter TargetName="List" Property="ItemContainerStyle" Value="{StaticResource ColumnRowRaised}" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+
+    <TextBlock x:Name="usage" Margin="0,18,0,0" FontSize="15" />
+    <local:KindBar x:Name="usageBar" Grid.Row="1" Height="10" Margin="0,10,0,0" Gap="2" HasTrack="True" />
+    <ItemsControl x:Name="legend" Grid.Row="2" MinHeight="18" Margin="0,10,0,0" Focusable="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Margin="0,0,20,4" Orientation="Horizontal">
+            <Rectangle Width="10" Height="10" Margin="0,1,7,0" Fill="{Binding Brush}" RadiusX="2" RadiusY="2" />
+            <TextBlock Text="{Binding Label}" />
+            <TextBlock Margin="6,0,0,0" Style="{StaticResource Soft}" Text="{Binding SizeText}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Grid Grid.Row="3" Margin="0,14,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition />
+        <ColumnDefinition Width="292" />
+      </Grid.ColumnDefinitions>
+      <Border x:Name="columnFrame">
+        <ScrollViewer x:Name="scroller" Focusable="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="columnList" Focusable="False" ItemTemplate="{StaticResource Column}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <Border x:Name="details" Grid.Column="1" Margin="16,0,0,0" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="18,16">
+        <DockPanel>
+          <Button x:Name="showButton" Margin="0,14,0,0" HorizontalAlignment="Stretch" Click="OnShowDetails" Content="Show in Explorer" DockPanel.Dock="Bottom" Style="{StaticResource Action}" />
+          <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <TextBlock x:Name="detailName" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBox x:Name="detailPath" Margin="-2,4,0,0" Background="Transparent" BorderThickness="0" FontSize="12" Foreground="{DynamicResource InkSoft}" IsReadOnly="True" TextWrapping="Wrap" />
+              <TextBlock x:Name="detailSize" Margin="0,14,0,0" FontFamily="{StaticResource DisplayFont}" FontSize="28" />
+              <TextBlock x:Name="detailShare" Style="{StaticResource Soft}" TextWrapping="Wrap" />
+              <TextBlock x:Name="detailNote" Style="{StaticResource Soft}" TextWrapping="Wrap" />
+              <ItemsControl x:Name="detailKinds" Margin="0,16,0,0" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,8">
+                      <Rectangle Width="10" Height="10" Margin="0,1,8,0" Fill="{Binding Brush}" RadiusX="2" RadiusY="2" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" />
+                      <TextBlock Text="{Binding Label}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <StackPanel x:Name="progress" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock x:Name="progressText" HorizontalAlignment="Center" FontSize="15" />
+        <TextBlock x:Name="progressCount" Margin="0,6,0,0" HorizontalAlignment="Center" Style="{StaticResource Soft}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

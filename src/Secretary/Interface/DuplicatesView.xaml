@@ -1,0 +1,103 @@
+<UserControl x:Class="Secretary.Interface.DuplicatesView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <!-- A table row with room above it where the next file starts. The rule sits outside the row's own fill. -->
+    <Style x:Key="CopyRow" TargetType="ListBoxItem" BasedOn="{StaticResource TableRow}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <StackPanel>
+              <Grid x:Name="Gap" Height="18" Visibility="Collapsed">
+                <Rectangle Height="1" Margin="16,0,12,0" VerticalAlignment="Center" Fill="{DynamicResource Line}" />
+              </Grid>
+              <Border x:Name="Fill" MinHeight="36" Margin="6,0,2,0" Background="Transparent" CornerRadius="5" Padding="10,0">
+                <ContentPresenter VerticalAlignment="Center" />
+              </Border>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding HasGap}" Value="True">
+                <Setter TargetName="Gap" Property="Visibility" Value="Visible" />
+              </DataTrigger>
+              <Trigger SourceName="Fill" Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Hover}" />
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SheetRaised}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
+  <Border Margin="0,18,0,0" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="4,10,4,8">
+    <Grid>
+      <DockPanel x:Name="results" Visibility="Collapsed">
+        <DockPanel Height="36" Margin="16,0,22,8" DockPanel.Dock="Top" AutomationProperties.LiveSetting="Polite">
+          <TextBlock x:Name="total" DockPanel.Dock="Right" Style="{StaticResource SheetTitle}" />
+          <TextBlock x:Name="title" Style="{StaticResource SheetTitle}" />
+        </DockPanel>
+        <Grid Margin="16,0,22,8" DockPanel.Dock="Top">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="254*" />
+            <ColumnDefinition Width="{DynamicResource SizeWidth}" />
+            <ColumnDefinition Width="{DynamicResource CountWidth}" />
+            <ColumnDefinition Width="318*" />
+            <ColumnDefinition Width="{DynamicResource ChangedWidth}" />
+            <ColumnDefinition Width="{DynamicResource StateWidth}" />
+            <ColumnDefinition Width="{DynamicResource ActionWidth}" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Soft}" Text="Name" />
+          <TextBlock Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="One copy" />
+          <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="Copies" />
+          <TextBlock Grid.Column="3" Margin="{DynamicResource FolderInset}" Style="{StaticResource Soft}" Text="Folder" />
+          <TextBlock Grid.Column="4" Style="{StaticResource Soft}" Text="Changed" />
+          <TextBlock Grid.Column="5" Style="{StaticResource Soft}" Text="State" />
+        </Grid>
+        <ListBox x:Name="rows" KeyDown="OnKeyDown" MouseDoubleClick="OnDoubleClick" ItemContainerStyle="{StaticResource CopyRow}" Style="{StaticResource TableList}">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Click="OnShow" Header="Show in Explorer" />
+              <MenuItem Click="OnCopyPath" Header="Copy path" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Background="Transparent" ToolTip="{Binding Path}" ToolTipService.InitialShowDelay="700">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="254*" />
+                  <ColumnDefinition Width="{DynamicResource SizeWidth}" />
+                  <ColumnDefinition Width="{DynamicResource CountWidth}" />
+                  <ColumnDefinition Width="318*" />
+                  <ColumnDefinition Width="{DynamicResource ChangedWidth}" />
+                  <ColumnDefinition Width="{DynamicResource StateWidth}" />
+                  <ColumnDefinition Width="{DynamicResource ActionWidth}" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock VerticalAlignment="Center" Grid.Column="1" HorizontalAlignment="Right" Text="{Binding SizeText}" />
+                <TextBlock VerticalAlignment="Center" Grid.Column="2" HorizontalAlignment="Right" Text="{Binding CountText}" />
+                <TextBlock VerticalAlignment="Center" Grid.Column="3" Margin="{DynamicResource FolderInset}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                <TextBlock VerticalAlignment="Center" Grid.Column="4" Style="{StaticResource Soft}" Text="{Binding Changed}" />
+                <TextBlock VerticalAlignment="Center" x:Name="State" Grid.Column="5" Style="{StaticResource Soft}" Text="{Binding State}" />
+                <Button x:Name="Action" Grid.Column="6" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding ActionSpoken}" Click="OnSetAside" Content="{Binding Action}" Style="{StaticResource QuietAction}" />
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSetAside}" Value="True">
+                  <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Ink}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Action}" Value="{x:Null}">
+                  <Setter TargetName="Action" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <StackPanel x:Name="progress" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+        <TextBlock x:Name="progressText" HorizontalAlignment="Center" FontSize="15" />
+        <TextBlock x:Name="progressCount" Margin="0,6,0,0" HorizontalAlignment="Center" Style="{StaticResource Soft}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

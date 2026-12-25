@@ -1,0 +1,50 @@
+<Window x:Class="Secretary.Interface.MainWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Secretary.Interface"
+        Title="Secretary" Width="1280" Height="800" MinWidth="960" MinHeight="600"
+        Background="{DynamicResource Window}" FontFamily="{StaticResource TextFont}" FontSize="13" Foreground="{DynamicResource Ink}"
+        SnapsToDevicePixels="True" UseLayoutRounding="True" WindowStartupLocation="CenterScreen">
+  <Grid Margin="28,18,28,24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+
+    <DockPanel MinHeight="50">
+      <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="undoButton" Click="OnUndoLatest" Content="Undo" Style="{StaticResource Action}" Visibility="Collapsed" />
+        <Button x:Name="organizeButton" Click="OnOrganizeNow" Content="Organize now" Style="{StaticResource PrimaryAction}" Visibility="Collapsed" />
+      </StackPanel>
+      <StackPanel AutomationProperties.LiveSetting="Polite">
+        <TextBlock x:Name="outcome" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <Button x:Name="remark" Margin="0,3,0,0" HorizontalAlignment="Left" Click="OnRemark" Style="{StaticResource LinkAction}" Visibility="Collapsed" />
+        <TextBlock x:Name="notice" Margin="0,3,0,0" Style="{StaticResource Soft}" TextWrapping="Wrap" Visibility="Collapsed" />
+      </StackPanel>
+    </DockPanel>
+
+    <DockPanel Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
+      <RadioButton x:Name="diskTab" Checked="OnTabChecked" Content="Disk space" GroupName="Tabs" IsChecked="True" Style="{StaticResource Tab}" />
+      <RadioButton x:Name="largestTab" Checked="OnTabChecked" Content="Largest files" GroupName="Tabs" Style="{StaticResource Tab}" />
+      <RadioButton x:Name="organizedTab" Checked="OnTabChecked" Content="Organized" GroupName="Tabs" Style="{StaticResource Tab}" />
+      <RadioButton x:Name="duplicatesTab" Checked="OnTabChecked" Content="Duplicates" GroupName="Tabs" Style="{StaticResource Tab}" />
+      <RadioButton x:Name="filingTab" Checked="OnTabChecked" Content="Filing" GroupName="Tabs" Style="{StaticResource Tab}" />
+      <ItemsControl x:Name="driveList" VerticalAlignment="Center" DockPanel.Dock="Right" Focusable="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </DockPanel>
+    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Line}" />
+
+    <Grid Grid.Row="2">
+      <local:DiskView x:Name="diskView" ShowRequested="OnShowRequested" />
+      <local:LargestView x:Name="largestView" ShowRequested="OnShowRequested" Visibility="Collapsed" />
+      <local:OrganizedView x:Name="organizedView" FolderRequested="OnFolderRequested" ShowRequested="OnShowRequested" UndoRequested="OnUndoRequested" Visibility="Collapsed" />
+      <local:DuplicatesView x:Name="duplicatesView" SetAsideRequested="OnSetAsideRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
+      <local:FilingView x:Name="filingView" FileRequested="OnFileRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
+    </Grid>
+  </Grid>
+</Window>

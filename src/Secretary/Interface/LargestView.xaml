@@ -1,0 +1,50 @@
+<UserControl x:Class="Secretary.Interface.LargestView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Margin="0,18,0,0" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="4,10,4,8">
+    <DockPanel>
+      <Grid Margin="16,4,22,8" DockPanel.Dock="Top">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="3*" />
+          <ColumnDefinition Width="130" />
+          <ColumnDefinition Width="4*" />
+          <ColumnDefinition Width="110" />
+          <ColumnDefinition Width="90" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource Soft}" Text="Name" />
+        <TextBlock Grid.Column="1" Style="{StaticResource Soft}" Text="Type" />
+        <TextBlock Grid.Column="2" Style="{StaticResource Soft}" Text="Folder" />
+        <TextBlock Grid.Column="3" Style="{StaticResource Soft}" Text="Changed" />
+        <TextBlock Grid.Column="4" HorizontalAlignment="Right" Style="{StaticResource Soft}" Text="Size" />
+      </Grid>
+      <ListBox x:Name="files" KeyDown="OnKeyDown" MouseDoubleClick="OnDoubleClick" ItemContainerStyle="{StaticResource TableRow}" Style="{StaticResource TableList}">
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Click="OnShow" Header="Show in Explorer" />
+            <MenuItem Click="OnCopy" Header="Copy path" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Background="Transparent" ToolTip="{Binding Path}" ToolTipService.InitialShowDelay="700">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="90" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Margin="0,0,16,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Rectangle Width="10" Height="10" Margin="0,1,7,0" Fill="{Binding Brush}" RadiusX="2" RadiusY="2" />
+                <TextBlock Text="{Binding Type}" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" Margin="0,0,16,0" Style="{StaticResource Soft}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3" Style="{StaticResource Soft}" Text="{Binding Changed}" />
+              <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding SizeText}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Border>
+</UserControl>

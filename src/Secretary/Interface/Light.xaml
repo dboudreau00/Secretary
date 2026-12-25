@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Window" Color="#F3F3F3" />
+  <SolidColorBrush x:Key="Sheet" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="SheetRaised" Color="#EEF0F2" />
+  <SolidColorBrush x:Key="Control" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Line" Color="#D9D9D9" />
+  <SolidColorBrush x:Key="Track" Color="#DADADA" />
+  <SolidColorBrush x:Key="Hover" Color="#0A000000" />
+  <SolidColorBrush x:Key="Ink" Color="#1B1B1B" />
+  <SolidColorBrush x:Key="InkSoft" Color="#5C5C5C" />
+  <SolidColorBrush x:Key="ScrollHandle" Color="#66000000" />
+  <SolidColorBrush x:Key="KindDocuments" Color="#257DE0" />
+  <SolidColorBrush x:Key="KindInstallers" Color="#F47230" />
+  <SolidColorBrush x:Key="KindPictures" Color="#00B894" />
+  <SolidColorBrush x:Key="KindMedia" Color="#F2A600" />
+  <SolidColorBrush x:Key="KindArchives" Color="#EE7FAC" />
+  <SolidColorBrush x:Key="KindPrograms" Color="#008A17" />
+  <SolidColorBrush x:Key="KindDiskImages" Color="#6A4CE2" />
+  <SolidColorBrush x:Key="KindOther" Color="#8A8A8A" />
+</ResourceDictionary>
