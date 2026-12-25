@@ -252,7 +252,7 @@ public class AssistantTests : IDisposable
 
   [Theory]
   [InlineData("sk-ant-api03-AbC_123-xyz", true)]
-  [InlineData("AIzaSyD-9tSrke72PouQMnMX-a7eZSW0jkFMBWY", true)]
+  [InlineData("AIza-made_up_123", true)]
   [InlineData("two words", false)]
   [InlineData("line\r\nX-Injected: 1", false)]
   [InlineData("cl\u00E9", false)]
