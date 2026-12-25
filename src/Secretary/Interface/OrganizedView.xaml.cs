@@ -46,22 +46,32 @@ partial class OrganizedView : UserControl
   {
     if (organizer is null) return;
     var places = organizer.Places;
+    // A section with nothing in it is left out.
     var list = new List<SectionItem>();
-    if (preview is not null)
-      list.Add(new SectionItem(Planned, preview.Moves.Count, preview.Moves.Select((move, number) => new MoveItem(null, new MoveRecord(number, move), places)).ToList()));
+    if (preview is { Moves.Count: > 0 })
+      list.Add(new SectionItem(Planned, preview.Moves.Count, ByDestination(preview.Moves.Select((move, number) => new MoveItem(null, new MoveRecord(number, move), places)))));
     list.AddRange(organizer.History.Runs.Select(run =>
-      new SectionItem(Wording.When(run.StartedUtc), run.Records.Count, run.Records.Select(record => new MoveItem(run, record, places)).ToList(), run)));
-    list.Add(new SectionItem(Stayed, skipped.Count, skipped.Select(file => new SkippedItem(file, places)).ToList()));
-    if (finds is not null)
+      new SectionItem(Wording.When(run.StartedUtc), run.Records.Count, ByDestination(run.Records.Select(record => new MoveItem(run, record, places))), run)));
+    int moved = list.Count;
+    if (skipped.Count > 0)
+      list.Add(new SectionItem(Stayed, skipped.Count, skipped.Select(file => new SkippedItem(file, places)).ToList()));
+    if (finds is { Count: > 0 })
       list.Add(new SectionItem(InFolders, finds.Sum(find => find.Documents + find.Installers), finds.Select(find => new FindItem(find, places)).ToList()));
+    if (moved > 0 && list.Count > moved) list[moved].IsSetApart = true;
 
     var selected = sections.SelectedItem as SectionItem;
     isRefreshing = true;
     sections.ItemsSource = list;
-    sections.SelectedItem = list.FirstOrDefault(section => section.Run is not null ? section.Run == selected?.Run : section.Title == selected?.Title) ?? list[0];
+    sections.SelectedItem = list.FirstOrDefault(section => section.Run is not null ? section.Run == selected?.Run : section.Title == selected?.Title) ?? list.FirstOrDefault();
     isRefreshing = false;
     ShowSection();
   }
+
+  // Failures first, then by where the files went, so each folder's files sit together.
+  static IReadOnlyList<object> ByDestination(IEnumerable<MoveItem> items) => items
+    .OrderBy(item => item.Record.State != MoveState.Failed)
+    .ThenBy(item => item.To, StringComparer.CurrentCultureIgnoreCase)
+    .ToList();
 
   void OnSectionChanged(object sender, SelectionChangedEventArgs change)
   {
@@ -70,15 +80,15 @@ partial class OrganizedView : UserControl
 
   void ShowSection()
   {
-    if (sections.SelectedItem is not SectionItem section) return;
-    sectionTitle.Text = section.Run is null ? section.Title : $"Organized {char.ToLower(section.Title[0])}{section.Title.Substring(1)}";
-    sectionAction.Visibility = section.Run is { DoneCount: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-    rows.ItemsSource = section.Rows;
-    var first = section.Rows.FirstOrDefault();
-    moveHeadings.Visibility = first is MoveItem ? Visibility.Visible : Visibility.Collapsed;
+    var section = sections.SelectedItem as SectionItem;
+    sections.Visibility = sections.HasItems ? Visibility.Visible : Visibility.Collapsed;
+    sectionTitle.Text = section is null ? "" : section.Run is null ? section.Title : $"Organized {char.ToLower(section.Title[0])}{section.Title.Substring(1)}";
+    sectionAction.Visibility = section?.Run is { DoneCount: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+    rows.ItemsSource = section?.Rows;
+    var first = section?.Rows.FirstOrDefault();
     skippedHeadings.Visibility = first is SkippedItem ? Visibility.Visible : Visibility.Collapsed;
     findHeadings.Visibility = first is FindItem ? Visibility.Visible : Visibility.Collapsed;
-    empty.Text = section.Rows.Count > 0 ? "" : "Nothing here";
+    empty.Text = first is null ? "Nothing to organize" : "";
   }
 
   void OnUndoAll(object sender, RoutedEventArgs click)
@@ -86,9 +96,14 @@ partial class OrganizedView : UserControl
     if (sections.SelectedItem is SectionItem { Run: { } run }) UndoRequested?.Invoke(run, run.Records);
   }
 
-  void OnUndoOne(object sender, RoutedEventArgs click)
+  void OnUndoOne(object sender, RoutedEventArgs click) => Undo((sender as FrameworkElement)?.DataContext);
+
+  // Ctrl+Z on the selected row, for the keyboard.
+  void OnUndoSelected(object sender, ExecutedRoutedEventArgs command) => Undo(rows.SelectedItem);
+
+  void Undo(object? row)
   {
-    if ((sender as FrameworkElement)?.DataContext is MoveItem { Run: { } run } item) UndoRequested?.Invoke(run, new[] { item.Record });
+    if (row is MoveItem { CanUndo: true, Run: { } run } item) UndoRequested?.Invoke(run, new[] { item.Record });
   }
 
   void OnOrganizeFolder(object sender, RoutedEventArgs click)

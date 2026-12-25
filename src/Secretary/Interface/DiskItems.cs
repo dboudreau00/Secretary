@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
 using Secretary.Core;
 
 namespace Secretary.Interface;
@@ -121,4 +123,31 @@ sealed class KindItem
 
   public static IEnumerable<KindItem> From(long[] sizes) =>
     sizes.Select((size, kind) => new KindItem((FileKind)kind, size)).Where(item => item.Size > 0);
+}
+
+// One drive to choose: its letter and name, and how much of it is free.
+sealed class DriveItem
+{
+  const string InternalGlyph = "\uEDA2", RemovableGlyph = "\uE88E";
+  const double LongestName = 130;
+
+  readonly LocalDrive drive;
+  public DriveItem(LocalDrive drive) => this.drive = drive;
+
+  string Kind => drive.IsRemovable ? "Removable drive" : "Internal drive";
+  string Name => $"{drive.Letter} {(drive.Label.Length == 0 ? Kind : drive.Label)}";
+  string Space => $"{Wording.Bytes(drive.Free)} free of {Wording.Bytes(drive.Capacity)}";
+  public string Spoken => drive.Label.Length == 0 ? $"{Name}, {Space}" : $"{Name}, {Kind.ToLowerInvariant()}, {Space}";
+
+  public UIElement Label()
+  {
+    static Style Look(string key) => (Style)Application.Current.FindResource(key);
+    var text = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+    text.Children.Add(new TextBlock { Text = Name, MaxWidth = LongestName, HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis });
+    text.Children.Add(new TextBlock { Text = Space, FontSize = 11, Style = Look("Soft") });
+    var label = new StackPanel { Orientation = Orientation.Horizontal };
+    label.Children.Add(new TextBlock { Text = drive.IsRemovable ? RemovableGlyph : InternalGlyph, FontSize = 16, Style = Look("Icon") });
+    label.Children.Add(text);
+    return label;
+  }
 }

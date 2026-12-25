@@ -8,13 +8,15 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
     <DockPanel MinHeight="50">
-      <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+      <StackPanel Margin="16,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="undoButton" Click="OnUndoLatest" Content="Undo" Style="{StaticResource Action}" Visibility="Collapsed" />
-        <Button x:Name="organizeButton" Click="OnOrganizeNow" Content="Organize now" Style="{StaticResource PrimaryAction}" Visibility="Collapsed" />
+        <Button x:Name="organizeButton" Margin="8,0,0,0" Click="OnOrganizeNow" Content="Organize now" Style="{StaticResource PrimaryAction}" Visibility="Collapsed" />
       </StackPanel>
       <StackPanel AutomationProperties.LiveSetting="Polite">
         <TextBlock x:Name="outcome" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -23,28 +25,49 @@
       </StackPanel>
     </DockPanel>
 
+    <!-- The three steps in order. The two places that are not steps sit apart, on the right. -->
     <DockPanel Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
-      <RadioButton x:Name="diskTab" Checked="OnTabChecked" Content="Disk space" GroupName="Tabs" IsChecked="True" Style="{StaticResource Tab}" />
-      <RadioButton x:Name="largestTab" Checked="OnTabChecked" Content="Largest files" GroupName="Tabs" Style="{StaticResource Tab}" />
-      <RadioButton x:Name="organizedTab" Checked="OnTabChecked" Content="Organized" GroupName="Tabs" Style="{StaticResource Tab}" />
-      <RadioButton x:Name="duplicatesTab" Checked="OnTabChecked" Content="Duplicates" GroupName="Tabs" Style="{StaticResource Tab}" />
-      <RadioButton x:Name="filingTab" Checked="OnTabChecked" Content="Filing" GroupName="Tabs" Style="{StaticResource Tab}" />
-      <ItemsControl x:Name="driveList" VerticalAlignment="Center" DockPanel.Dock="Right" Focusable="False">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton x:Name="organizedTab" AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Organized" GroupName="Tabs" Style="{StaticResource Step}" Tag="1" />
+        <Path Style="{StaticResource StepArrow}" />
+        <RadioButton x:Name="duplicatesTab" AutomationProperties.PositionInSet="2" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Duplicates" GroupName="Tabs" Style="{StaticResource Step}" Tag="2" />
+        <Path Style="{StaticResource StepArrow}" />
+        <RadioButton x:Name="filingTab" AutomationProperties.PositionInSet="3" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Filing" GroupName="Tabs" Style="{StaticResource Step}" Tag="3" />
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <RadioButton x:Name="diskTab" Checked="OnTabChecked" Content="Disk space" GroupName="Tabs" Style="{StaticResource Tab}" />
+        <RadioButton x:Name="pcTab" Margin="0" Checked="OnTabChecked" Content="This PC" GroupName="Tabs" Style="{StaticResource Tab}" />
+      </StackPanel>
+    </DockPanel>
+    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Line}" />
+
+    <!-- Disk space only: which list, and which drive. The drives wrap when there are many. -->
+    <DockPanel x:Name="diskBar" Grid.Row="2" Margin="0,14,0,0" Visibility="Collapsed">
+      <Border Margin="0,2,0,0" VerticalAlignment="Top" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" DockPanel.Dock="Left" Padding="2">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton x:Name="foldersTab" Checked="OnTabChecked" Content="Folders" GroupName="DiskViews" IsChecked="True" Style="{StaticResource Segment}" />
+          <RadioButton x:Name="largestTab" Checked="OnTabChecked" Content="Largest files" GroupName="DiskViews" Style="{StaticResource Segment}" />
+        </StackPanel>
+      </Border>
+      <ItemsControl x:Name="driveList" Margin="18,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" />
+            <WrapPanel />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
       </ItemsControl>
     </DockPanel>
-    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Line}" />
 
-    <Grid Grid.Row="2">
-      <local:DiskView x:Name="diskView" ShowRequested="OnShowRequested" />
+    <Grid Grid.Row="3">
+      <!-- Hidden, not collapsed: the folder view sizes its columns by its width while a drive is read. -->
+      <local:DiskView x:Name="diskView" ShowRequested="OnShowRequested" Visibility="Hidden" />
       <local:LargestView x:Name="largestView" ShowRequested="OnShowRequested" Visibility="Collapsed" />
       <local:OrganizedView x:Name="organizedView" FolderRequested="OnFolderRequested" ShowRequested="OnShowRequested" UndoRequested="OnUndoRequested" Visibility="Collapsed" />
       <local:DuplicatesView x:Name="duplicatesView" SetAsideRequested="OnSetAsideRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
       <local:FilingView x:Name="filingView" FileRequested="OnFileRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
+      <local:PcView x:Name="pcView" Visibility="Collapsed" />
     </Grid>
+
+    <Button x:Name="nextButton" Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Right" Click="OnNext" Style="{StaticResource Action}" Visibility="Collapsed" />
   </Grid>
 </Window>

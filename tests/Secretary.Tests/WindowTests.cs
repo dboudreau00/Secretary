@@ -46,7 +46,7 @@ public sealed class InterfaceThread : IDisposable
 }
 
 // The real window, off screen, on a made-up profile and drive. Set SECRETARY_SCREENSHOTS to a folder to keep pictures.
-public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
+public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
 {
   const long GB = 1L << 30, MB = 1L << 20;
   readonly InterfaceThread screen;
@@ -210,6 +210,9 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Assert.True(File.Exists(sandbox.PathOf(@"Downloads\Installers\Firefox Setup 141.0.exe")));
 
     var undo = Part<Button>(window, "undoButton");
+    // The opening screen has its own Undo for each run. Everywhere else the header offers it.
+    Assert.Equal(Visibility.Collapsed, undo.Visibility);
+    Part<RadioButton>(window, "diskTab").IsChecked = true;
     Assert.Equal(Visibility.Visible, undo.Visibility);
     undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     await Until(() => undo.Visibility == Visibility.Collapsed);
@@ -217,6 +220,22 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Assert.Equal("Put back 9 files", outcome.Text);
     Assert.True(File.Exists(sandbox.PathOf(@"Downloads\Firefox Setup 141.0.exe")));
     Assert.False(Directory.Exists(sandbox.PathOf(@"Documents\PDFs")));
+  });
+
+  [Fact]
+  public Task APreviewIsStillThereAfterAFolderIsOrganized() => OnScreen(isPreview: true, async window =>
+  {
+    var organized = Part<OrganizedView>(window, "organizedView");
+    organized.Select(OrganizedView.InFolders);
+    await Settle();
+    Inside<Button>(Part<ListBox>(organized, "rows")).First(button => button.DataContext is FindItem { Folder: @"Documents\Taxes\2025" })
+      .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    await Until(() => Part<TextBlock>(window, "outcome").Text == "Organized 2 documents");
+
+    Assert.Equal(Visibility.Visible, Part<Button>(window, "organizeButton").Visibility);
+    organized.Select(OrganizedView.Planned);
+    await Settle();
+    Assert.Equal(9, Part<ListBox>(organized, "rows").Items.Count);
   });
 
   static async Task Until(Func<bool> isTrue)
@@ -251,6 +270,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   [Fact]
   public Task EveryViewShowsItsContent() => OnScreen(isPreview: false, async window =>
   {
+    Part<RadioButton>(window, "diskTab").IsChecked = true;
     var disk = Part<DiskView>(window, "diskView");
     var columns = Part<ItemsControl>(disk, "columnList").Items.Cast<ColumnItem>().Select(column => column.Folder.Name).ToList();
     Assert.Equal(new[] { @"C:\", "Users", "sam" }, columns);
@@ -273,6 +293,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
 
     Theme.Apply(isDark: false);
     Part<RadioButton>(window, "diskTab").IsChecked = true;
+    Part<RadioButton>(window, "foldersTab").IsChecked = true;
     await Picture(window, "disk-light");
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     organized.SelectNewestRun();
@@ -289,7 +310,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     await Until(() => rows.Items.Count > 0);
 
     Assert.Equal("3 files have copies", Part<TextBlock>(duplicates, "title").Text);
-    Assert.Equal(new[] { "Stays", "Set aside", "In a folder", "Set aside", "Set aside", "In a folder", "In a folder" }, rows.Items.Cast<CopyItem>().Select(row => row.State));
+    Assert.Equal(new[] { "Stays", "Set aside", "Stays", "Set aside", "Set aside", "Stays", "Stays" }, rows.Items.Cast<CopyItem>().Select(row => row.State));
     Assert.Equal(new[] { "Set aside 1 copy", null, "Set aside 2 copies", null, null, null, null }, rows.Items.Cast<CopyItem>().Select(row => row.Action));
     Assert.Equal(Visibility.Collapsed, Part<ItemsControl>(window, "driveList").Visibility);
     await Picture(window, "duplicates-dark");
@@ -328,9 +349,12 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     var rows = Part<ListBox>(filing, "rows");
     var file = Part<Button>(filing, "fileButton");
     var ask = Part<Button>(filing, "askButton");
-    await Until(() => rows.Items.Count == 10);
+    var more = Part<Button>(filing, "moreButton");
+    await Until(() => rows.Items.Count == 5);
+    more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Assert.Equal(10, rows.Items.Count);
 
-    Assert.Equal("10 files", Part<TextBlock>(filing, "title").Text);
+    Assert.Equal("5 files", Part<TextBlock>(filing, "title").Text);
     Assert.Equal("File 5", file.Content);
     Assert.Equal(new[] { "Travel", "Insurance", "Invoices", "Contracts", "", "Job applications", "", "", "", "" }, rows.Items.Cast<FilingItem>().Select(row => row.Folder));
     Assert.Equal(Visibility.Collapsed, ask.Visibility);
@@ -348,7 +372,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     key.Password = "test-key-0123456789";
     Part<Button>(filing, "keyButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Assert.Equal(("", Visibility.Collapsed, "Forget"), (key.Password, key.Visibility, Part<Button>(filing, "keyButton").Content));
-    Assert.Equal("Names only", Part<TextBlock>(filing, "keyState").Text);
+    Assert.Equal("Sends names only", Part<TextBlock>(filing, "keyState").Text);
     Assert.True(ask.IsEnabled);
     Assert.DoesNotContain("test-key", File.ReadAllText(Path.Combine(sandbox.Places.SettingsFolder, "Assistant.txt")));
 
@@ -395,7 +419,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
     var ask = Part<Button>(filing, "askButton");
-    await Until(() => Part<ListBox>(filing, "rows").Items.Count == 9);
+    await Until(() => Part<ListBox>(filing, "rows").Items.Count == 5);
     Assert.Equal(("Ask Grok", true), (ask.Content, ask.IsEnabled));
 
     provider.Status = System.Net.HttpStatusCode.Unauthorized;
@@ -416,7 +440,7 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     var filing = Part<FilingView>(window, "filingView");
     var rows = Part<ListBox>(filing, "rows");
     var file = Part<Button>(filing, "fileButton");
-    await Until(() => rows.Items.Count == 10);
+    await Until(() => rows.Items.Count == 6);
     var installer = rows.Items.Cast<FilingItem>().Single(row => row.Name == "notepad-setup.exe");
     Assert.Equal(("Already installed", "Installed", true), (installer.Folder, installer.From, installer.IsIncluded));
     Assert.Equal("File 6", file.Content);
@@ -451,7 +475,8 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     var filing = Part<FilingView>(window, "filingView");
     var ask = Part<Button>(filing, "askButton");
     var rows = Part<ListBox>(filing, "rows");
-    await Until(() => rows.Items.Count == 9);
+    await Until(() => rows.Items.Count == 5);
+    Part<Button>(filing, "setupButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     Part<ItemsControl>(filing, "providers").Items.Cast<RadioButton>().Last().IsChecked = true;
     Assert.Equal(Visibility.Visible, Part<StackPanel>(filing, "addressPart").Visibility);
@@ -481,8 +506,11 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     var filing = Part<FilingView>(window, "filingView");
     var rows = Part<ListBox>(filing, "rows");
     var file = Part<Button>(filing, "fileButton");
-    await Until(() => rows.Items.Count == 10);
+    await Until(() => rows.Items.Count == 6);
     Assert.Equal("File 6", file.Content);
+    Part<Button>(filing, "moreButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Part<Button>(filing, "setupButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    await Settle();
 
     void PressOn(UIElement target, System.Windows.Input.Key key) =>
       target.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, key)
@@ -523,7 +551,9 @@ public class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Part<RadioButton>(window, "duplicatesTab").IsChecked = true;
     var duplicates = Part<DuplicatesView>(window, "duplicatesView");
     await Until(() => Part<ListBox>(duplicates, "rows").Items.Count > 0);
-    Assert.Equal(new GridLength(110), duplicates.Resources["ChangedWidth"]);
+    var setAside = Inside<Button>(Part<ListBox>(duplicates, "rows")).First(button => button.IsVisible);
+    foreach (var button in new[] { setAside, Part<Button>(duplicates, "allButton") })
+      Assert.True(button.TranslatePoint(new Point(button.ActualWidth, 0), duplicates).X <= duplicates.ActualWidth, "A button is cut off.");
     await Picture(window, "duplicates-narrow-dark");
   }, before: () =>
   {

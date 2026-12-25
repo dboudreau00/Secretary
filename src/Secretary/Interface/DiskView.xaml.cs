@@ -45,6 +45,9 @@ partial class DiskView : UserControl
 
   public void ShowProgress(string text, string count)
   {
+    // What is still loading belongs to the drive shown before.
+    lastRequest++;
+    (drive, shown) = (null, null);
     progressText.Text = text;
     progressCount.Text = count;
     columns.Clear();

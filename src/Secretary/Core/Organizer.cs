@@ -52,6 +52,8 @@ sealed class Organizer : IDisposable
 
   public Plan PlanCopies(CopySet set) => As(() => Duplicates.Plan(set, Places, NewPlanner()));
 
+  public Plan PlanCopies(IReadOnlyList<CopySet> sets) => As(() => Duplicates.Plan(sets, Places, NewPlanner()));
+
   public List<Suggestion> SuggestFiling(CancellationToken cancel) => As(() => Filing.Collect(Places, cancel, Installed(), reads));
 
   public List<string> FilingFolders() => As(() => Filing.ExistingFolders(Places));

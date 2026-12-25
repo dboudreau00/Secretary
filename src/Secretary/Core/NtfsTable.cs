@@ -60,7 +60,8 @@ sealed unsafe class NtfsTable
   public static bool TryRead(string volume, FolderNode root, Largest<LargeFile> largest, CancellationToken cancel)
   {
     try { return new NtfsTable(volume, largest.Capacity).Read(root, largest, cancel); }
-    catch (Exception error) when (error is IOException or UnauthorizedAccessException or AggregateException)
+    // A damaged table can fail in any way. Whatever it was, the folders are walked instead.
+    catch (Exception error) when (error is not OperationCanceledException)
     {
       root.Clear();
       return false;

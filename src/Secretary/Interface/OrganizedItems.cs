@@ -11,7 +11,9 @@ sealed class SectionItem
   public int Count { get; }
   public IReadOnlyList<object> Rows { get; }
   public Run? Run { get; }
-  public string CountText => Count.ToString("N0");
+  // Lists what was not moved, so a gap divides it from the runs.
+  public bool IsSetApart { get; set; }
+  public string CountText => Run is { DoneCount: 0 } && Run.Records.Any(record => record.State == MoveState.Undone) ? "Put back" : Count.ToString("N0");
   public string Spoken => $"{Title}, {CountText}";
 }
 
@@ -25,11 +27,15 @@ sealed class MoveItem
   public string Name => System.IO.Path.GetFileName(Record.Move.Target);
   public string From => Folder(Record.Move.Source);
   public string To => Folder(Record.Move.Target);
-  public string SizeText => Wording.Bytes(Record.Move.Size);
+  // A file that was put back or never moved is still where it came from, so no destination is shown for it.
+  bool IsStillThere => Record.State is MoveState.Undone or MoveState.Failed;
+  public string Arrow => IsStillThere ? "" : "  \u2192  ";
+  public string Destination => IsStillThere ? "" : To;
+  public string Route => From + Arrow + Destination;
   public string CurrentPath => Record.State == MoveState.Done ? Record.Move.Target : Record.Move.Source;
   public bool CanUndo => Run is not null && Record.State == MoveState.Done;
   public string State => Record.State == MoveState.Undone ? "Put back" : Record.Problem ?? "";
-  public string Spoken => $"{Name}, from {From} to {To}. {State}";
+  public string Spoken => IsStillThere ? $"{Name}, in {From}. {State}" : $"{Name}, from {From} to {To}. {State}";
 
   string Folder(string path) => places.Shorten(System.IO.Path.GetDirectoryName(path)!);
 }

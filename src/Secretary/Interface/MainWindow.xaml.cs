@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Secretary.Core;
 
@@ -13,6 +15,7 @@ partial class MainWindow : Window
   readonly Func<Organizer?> findOrganizer;
   readonly bool isPreview;
   readonly Func<string, DiskScan> openDrive;
+  readonly Func<IReadOnlyList<LocalDrive>> listDrives;
   readonly AssistantClient assistant;
   readonly CancellationTokenSource closing = new();
   readonly Dictionary<string, DiskScan> finishedScans = new(StringComparer.OrdinalIgnoreCase);
@@ -21,19 +24,27 @@ partial class MainWindow : Window
   Plan plan = new();
   Run? latestRun;
   bool isMoving, isCloseWanted;
+  // In preview, the loose files have not been organized yet.
+  bool isPreviewPending;
+  // The Organized list stays off the screen until there is something to list.
+  bool isListed;
   // What the Duplicates and Filing tabs show is read when a tab is opened, and again after files moved.
   bool areCopiesStale = true, isFilingStale = true;
   int filingSearch;
 
-  public MainWindow(Func<Organizer?> findOrganizer, bool isPreview, Func<string, DiskScan>? openDrive = null, AssistantClient? assistant = null)
+  public MainWindow(Func<Organizer?> findOrganizer, bool isPreview, Func<string, DiskScan>? openDrive = null, AssistantClient? assistant = null,
+    Func<IReadOnlyList<LocalDrive>>? listDrives = null)
   {
     (this.findOrganizer, this.isPreview, this.openDrive) = (findOrganizer, isPreview, openDrive ?? (root => new DiskScan(root)));
     this.assistant = assistant ?? new AssistantClient();
+    this.listDrives = listDrives ?? LocalDrive.List;
     InitializeComponent();
+    organizedTab.IsChecked = true;
     var screen = SystemParameters.WorkArea;
     (MinWidth, MinHeight) = (Math.Min(MinWidth, screen.Width), Math.Min(MinHeight, screen.Height));
     (Width, Height) = (Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
     SourceInitialized += (_, _) => Theme.PaintTitleBar(this);
+    SourceInitialized += (_, _) => WatchDrives();
   }
 
   // Called once, right after the window opens.
@@ -72,8 +83,9 @@ partial class MainWindow : Window
     int installers = plan.Moves.Count(move => move.IsInstaller);
     Say(plan.Moves.Count == 0 ? "Nothing loose to organize" : $"{Wording.DocumentsAndInstallers(plan.Moves.Count - installers, installers)} would be organized",
       "Preview. Nothing has moved.");
-    organizeButton.Visibility = plan.Moves.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-    organizedView.Show(organizer!, plan.Skipped, plan);
+    isPreviewPending = plan.Moves.Count > 0;
+    organizeButton.Visibility = isPreviewPending ? Visibility.Visible : Visibility.Collapsed;
+    ShowList(plan);
   }
 
   async Task ExecuteAsync(Plan wanted, Func<int, string>? outcome = null)
@@ -86,9 +98,25 @@ partial class MainWindow : Window
     int stayed = plan.Skipped.Count + records.Count(record => record.State == MoveState.Failed);
     if (stayed > 0) Remark($"{Wording.Files(stayed)} left where {(stayed == 1 ? "it is" : "they are")}");
     ShowUndo();
-    organizeButton.Visibility = Visibility.Collapsed;
-    organizedView.Show(organizer!, plan.Skipped, null);
+    // Something else was moved while a preview is waiting: the preview is worked out again and stays.
+    if (isPreviewPending && wanted != plan)
+    {
+      var again = await Task.Run(organizer!.PlanLooseFiles);
+      again.Skipped.AddRange(wanted.Skipped);
+      plan = again;
+      isPreviewPending = plan.Moves.Count > 0;
+    }
+    else isPreviewPending = false;
+    organizeButton.Visibility = isPreviewPending ? Visibility.Visible : Visibility.Collapsed;
+    ShowList(isPreviewPending ? plan : null);
     organizedView.SelectNewestRun();
+  }
+
+  void ShowList(Plan? preview)
+  {
+    organizedView.Show(organizer!, plan.Skipped, preview);
+    isListed = true;
+    ShowViews();
   }
 
   // Only one change to the user's files at a time, and the window stays open until it is done.
@@ -140,15 +168,20 @@ partial class MainWindow : Window
     plan.Skipped.AddRange(folderPlan.Skipped);
     organizedView.RemoveFind(find);
     await ExecuteAsync(folderPlan);
-    if (latestRun is null) Say("Nothing was moved", $"Every file in {Path.GetFileName(find.Path)} was left where it is.");
+    if (latestRun is null)
+    {
+      Say("Nothing was moved", $"Every file in {Path.GetFileName(find.Path)} was left where it is.");
+      organizedView.Select(OrganizedView.Stayed);
+    }
   });
 
   // Duplicates and filing
 
-  async void OnSetAsideRequested(CopySet set) => await MoveAsync(async () =>
+  // All the sets move in one run, so one Undo puts everything back.
+  async void OnSetAsideRequested(IReadOnlyList<CopySet> sets) => await MoveAsync(async () =>
   {
     bool wasCurrent = !areCopiesStale;
-    var copiesPlan = await Task.Run(() => organizer!.PlanCopies(set));
+    var copiesPlan = await Task.Run(() => organizer!.PlanCopies(sets));
     plan.Skipped.AddRange(copiesPlan.Skipped);
     await ExecuteAsync(copiesPlan, done => $"Set aside {Wording.Copies(done)}");
     if (latestRun is null) Say("Nothing was set aside", WhyNot(copiesPlan));
@@ -231,44 +264,107 @@ partial class MainWindow : Window
 
   // Drives
 
-  void ShowDrives(string selected)
+  readonly string systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
+  IReadOnlyList<LocalDrive> drives = Array.Empty<LocalDrive>();
+  string shownDrive = "";
+  int lastListing;
+
+  void WatchDrives() => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(OnWindowMessage);
+
+  IntPtr OnWindowMessage(IntPtr window, int message, IntPtr change, IntPtr about, ref bool isHandled)
   {
-    foreach (var drive in DriveInfo.GetDrives().Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady))
-    {
-      var label = new StackPanel { Orientation = Orientation.Horizontal };
-      label.Children.Add(new TextBlock { Text = drive.Name.TrimEnd('\\') });
-      label.Children.Add(new TextBlock { Text = $"{Wording.Bytes(drive.TotalFreeSpace)} free", Margin = new Thickness(8, 0, 0, 0), Style = (Style)FindResource("Soft") });
-      var choice = new RadioButton
+    // Windows waits for the answer, so the work comes after it.
+    if (message == DriveChange.Message && DriveChange.TryRead(change, about, out var gone))
+      Dispatcher.BeginInvoke(new Action(() =>
       {
-        Content = label, GroupName = "Drives", Style = (Style)FindResource("Drive"),
-        IsChecked = string.Equals(drive.Name, selected, StringComparison.OrdinalIgnoreCase),
-      };
-      string root = drive.Name;
-      choice.Checked += async (_, _) => await ScanAsync(root);
-      driveList.Items.Add(choice);
-    }
+        // The same stick may be back before the drives are listed again, and what was read of it stopped halfway.
+        drives = drives.Where(drive => !gone.Any(root => AreSame(root, drive.Root))).ToList();
+        foreach (string root in gone) Forget(root);
+        _ = ListDrivesAsync();
+      }));
+    return IntPtr.Zero;
   }
 
-  string shownDrive = "";
+  void ShowDrives(string selected)
+  {
+    shownDrive = selected;
+    // Many drives take a second line instead of running out of the window.
+    driveList.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+    _ = ListDrivesAsync();
+  }
+
+  async Task ListDrivesAsync()
+  {
+    int listing = ++lastListing;
+    IReadOnlyList<LocalDrive> found;
+    try { found = await Task.Run(listDrives); }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+    if (listing != lastListing || closing.IsCancellationRequested) return;
+
+    var before = drives;
+    drives = found;
+    for (int position = 0; position < found.Count; position++) ShowDrive(found[position], position);
+    foreach (var drive in before.Where(drive => !found.Any(drive.IsSameVolume))) Forget(drive.Root);
+  }
+
+  // A drive that stays keeps its button, and with it the keyboard focus.
+  void ShowDrive(LocalDrive drive, int position)
+  {
+    var choice = ChoiceOf(drive.Root);
+    if (choice is null)
+    {
+      choice = new RadioButton { Tag = drive.Root, GroupName = "Drives", Style = (Style)FindResource("Drive"), Margin = new Thickness(6, 2, 0, 2), IsChecked = IsShown(drive.Root) };
+      choice.Checked += async (_, _) =>
+      {
+        if (!IsShown(drive.Root)) await ScanAsync(drive.Root);
+      };
+      driveList.Items.Insert(Math.Min(position, driveList.Items.Count), choice);
+    }
+    var item = new DriveItem(drive);
+    (choice.Content, choice.ToolTip) = (item.Label(), item.Spoken);
+    AutomationProperties.SetName(choice, item.Spoken);
+  }
+
+  RadioButton? ChoiceOf(string root) => driveList.Items.Cast<RadioButton>().FirstOrDefault(choice => AreSame((string)choice.Tag, root));
+
+  bool IsShown(string root) => AreSame(root, shownDrive);
+
+  static bool AreSame(string root, string other) => string.Equals(root, other, StringComparison.OrdinalIgnoreCase);
+
+  // Drops what was read of a drive that is gone, or that now has something else in it.
+  void Forget(string root)
+  {
+    finishedScans.Remove(root);
+    bool isThere = drives.Any(drive => AreSame(drive.Root, root));
+    if (!isThere && ChoiceOf(root) is { } choice) driveList.Items.Remove(choice);
+    if (IsShown(root)) _ = ScanAsync(isThere ? root : systemRoot);
+  }
 
   async Task ScanAsync(string root)
   {
     shownDrive = root;
+    if (ChoiceOf(root) is { } choice) choice.IsChecked = true;
     scanning.Cancel();
     scanning = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
     var cancel = scanning.Token;
     if (!finishedScans.TryGetValue(root, out var scan))
     {
       string name = root.TrimEnd('\\');
-      diskView.ShowProgress($"Reading {name}", "");
-      largestView.Show(Array.Empty<LargeFile>());
+      void Tell(string text, string detail)
+      {
+        diskView.ShowProgress(text, detail);
+        largestView.ShowProgress(text, detail);
+      }
+      Tell($"Reading {name}", "");
+      _ = ListDrivesAsync();
       try
       {
-        var running = openDrive(root);
+        var running = await Task.Run(() => openDrive(root));
+        if (cancel.IsCancellationRequested) return;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         timer.Tick += (_, _) =>
         {
-          if (!cancel.IsCancellationRequested && running.Root.FileCount > 0) diskView.ShowProgress($"Reading {name}", $"{Wording.Files(running.Root.FileCount)} so far");
+          if (!cancel.IsCancellationRequested && running.Root.FileCount > 0) Tell($"Reading {name}", $"{Wording.Files(running.Root.FileCount)} so far");
         };
         timer.Start();
         try { await Task.Run(() => running.Run(cancel)); }
@@ -278,7 +374,7 @@ partial class MainWindow : Window
       }
       catch (Exception error) when (error is IOException or UnauthorizedAccessException)
       {
-        diskView.ShowProgress($"{name} could not be read", error.Message);
+        if (!cancel.IsCancellationRequested) Tell($"{name} could not be read", error.Message);
         return;
       }
     }
@@ -291,15 +387,37 @@ partial class MainWindow : Window
   void OnTabChecked(object sender, RoutedEventArgs change)
   {
     if (organizedView is null) return;
-    static Visibility When(bool isShown) => isShown ? Visibility.Visible : Visibility.Collapsed;
-    diskView.Visibility = When(diskTab.IsChecked == true);
-    largestView.Visibility = When(largestTab.IsChecked == true);
-    organizedView.Visibility = When(organizedTab.IsChecked == true);
-    duplicatesView.Visibility = When(duplicatesTab.IsChecked == true);
-    filingView.Visibility = When(filingTab.IsChecked == true);
-    driveList.Visibility = When(diskTab.IsChecked == true || largestTab.IsChecked == true);
+    // The largest files are part of Disk space, so choosing them goes there.
+    if (sender == largestTab) diskTab.IsChecked = true;
+    ShowViews();
     ShowUndo();
     _ = ShowOpenTabAsync();
+  }
+
+  void ShowViews()
+  {
+    static Visibility When(bool isShown) => isShown ? Visibility.Visible : Visibility.Collapsed;
+    bool isDisk = diskTab.IsChecked == true, isLargest = largestTab.IsChecked == true;
+    bool isOrganized = organizedTab.IsChecked == true, isDuplicates = duplicatesTab.IsChecked == true;
+    diskView.Visibility = isDisk && !isLargest ? Visibility.Visible : Visibility.Hidden;
+    largestView.Visibility = When(isDisk && isLargest);
+    organizedView.Visibility = When(isOrganized && isListed);
+    duplicatesView.Visibility = When(isDuplicates);
+    filingView.Visibility = When(filingTab.IsChecked == true);
+    pcView.Visibility = When(pcTab.IsChecked == true);
+    diskBar.Visibility = driveList.Visibility = When(isDisk);
+    nextButton.Visibility = When(isOrganized || isDuplicates);
+    nextButton.Content = isOrganized ? "Next: Duplicates" : "Next: Filing";
+    // Away from Organized the screen has its own main button, so this one steps back.
+    organizeButton.Style = (Style)FindResource(isOrganized ? "PrimaryAction" : "Action");
+  }
+
+  void OnNext(object sender, RoutedEventArgs click)
+  {
+    var next = organizedTab.IsChecked == true ? duplicatesTab : filingTab;
+    next.IsChecked = true;
+    // The button may be gone on the next step, and keyboard focus must not go with it.
+    next.Focus();
   }
 
   void OnShowRequested(string path)
@@ -311,7 +429,14 @@ partial class MainWindow : Window
   protected override async void OnPreviewKeyDown(KeyEventArgs press)
   {
     base.OnPreviewKeyDown(press);
-    if (press.Key != Key.F5 || shownDrive.Length == 0) return;
+    if (press.Key != Key.F5) return;
+    if (pcTab.IsChecked == true)
+    {
+      press.Handled = true;
+      await pcView.RefreshAsync();
+      return;
+    }
+    if (shownDrive.Length == 0) return;
     press.Handled = true;
     finishedScans.Remove(shownDrive);
     await ScanAsync(shownDrive);

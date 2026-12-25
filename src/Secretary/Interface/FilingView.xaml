@@ -12,14 +12,10 @@
         <DockPanel x:Name="results" Visibility="Collapsed">
           <DockPanel Height="36" Margin="16,0,14,8" DockPanel.Dock="Top">
             <Button x:Name="fileButton" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnFile" DockPanel.Dock="Right" Style="{StaticResource PrimaryAction}" />
-            <Button x:Name="askButton" VerticalAlignment="Center" Click="OnAsk" DockPanel.Dock="Right" Style="{StaticResource Action}" />
             <TextBlock x:Name="title" DockPanel.Dock="Left" Style="{StaticResource SheetTitle}" />
-            <StackPanel Margin="16,0" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Orientation="Horizontal">
-              <TextBlock x:Name="status" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" />
-              <TextBlock x:Name="statusCount" Margin="16,0,0,0" Style="{StaticResource Soft}" />
-            </StackPanel>
+            <Button x:Name="moreButton" Margin="20,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnShowMore" Style="{StaticResource LinkAction}" />
           </DockPanel>
-          <Grid Margin="16,0,22,8" DockPanel.Dock="Top">
+          <Grid x:Name="columns" Margin="16,0,22,8" DockPanel.Dock="Top">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="32" />
               <ColumnDefinition Width="272*" />
@@ -79,52 +75,63 @@
 
     <Border x:Name="assistant" Grid.Row="2" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="20,0">
       <StackPanel>
-        <DockPanel x:Name="heading" Height="76">
+        <DockPanel MinHeight="56">
+          <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="askButton" Click="OnAsk" Style="{StaticResource Action}" />
+            <Button x:Name="setupButton" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnSetup" Style="{StaticResource QuietAction}" />
+          </StackPanel>
           <TextBlock DockPanel.Dock="Left" Style="{StaticResource SheetTitle}" Text="Assistant" />
-          <TextBlock x:Name="keyState" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" DockPanel.Dock="Right" Style="{StaticResource Soft}" />
-          <ItemsControl x:Name="providers" Margin="36,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="Provider" Focusable="False" PreviewKeyDown="OnProviderKeyDown">
+          <TextBlock x:Name="assistantName" MaxWidth="260" Margin="16,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+          <TextBlock x:Name="keyState" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" DockPanel.Dock="Left" Style="{StaticResource Soft}" />
+          <DockPanel Margin="16,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+            <TextBlock x:Name="statusCount" Margin="8,0,0,0" DockPanel.Dock="Right" Style="{StaticResource Soft}" />
+            <TextBlock x:Name="status" HorizontalAlignment="Right" Style="{StaticResource Soft}" TextWrapping="Wrap" />
+          </DockPanel>
+        </DockPanel>
+        <StackPanel x:Name="setup" Visibility="Collapsed">
+          <Rectangle Height="1" Fill="{DynamicResource Line}" />
+          <ItemsControl x:Name="providers" Margin="0,14" HorizontalAlignment="Left" AutomationProperties.Name="Provider" Focusable="False" PreviewKeyDown="OnProviderKeyDown">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-        </DockPanel>
-        <StackPanel x:Name="details" Visibility="Collapsed">
-          <Rectangle Height="1" Fill="{DynamicResource Line}" />
-          <Grid Margin="0,14,0,22">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="318*" MinWidth="180" MaxWidth="318" />
-              <ColumnDefinition Width="24" />
-              <ColumnDefinition Width="264*" MinWidth="150" MaxWidth="264" />
-              <ColumnDefinition Width="140" />
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="26" />
-              <RowDefinition Height="32" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock x:Name="modelLabel" Style="{StaticResource Soft}" Text="Model" />
-            <TextBox x:Name="model" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=modelLabel}" KeyDown="OnFieldKeyDown" LostFocus="OnFieldLeft" MaxLength="100" Style="{StaticResource Field}" />
-            <StackPanel x:Name="addressPart" Grid.Row="2" Margin="0,6,0,0" Visibility="Collapsed">
-              <TextBlock x:Name="addressLabel" Height="26" Style="{StaticResource Soft}" Text="Address" />
-              <TextBox x:Name="address" AutomationProperties.LabeledBy="{Binding ElementName=addressLabel}" KeyDown="OnFieldKeyDown" LostFocus="OnFieldLeft" MaxLength="300" Style="{StaticResource Field}" />
-            </StackPanel>
+          <StackPanel x:Name="details" Visibility="Collapsed">
+            <Grid Margin="0,0,0,18">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="318*" MinWidth="180" MaxWidth="318" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="264*" MinWidth="150" MaxWidth="264" />
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="26" />
+                <RowDefinition Height="32" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <TextBlock x:Name="modelLabel" Style="{StaticResource Soft}" Text="Model" />
+              <TextBox x:Name="model" Grid.Row="1" AutomationProperties.LabeledBy="{Binding ElementName=modelLabel}" KeyDown="OnFieldKeyDown" LostFocus="OnFieldLeft" MaxLength="100" Style="{StaticResource Field}" />
+              <StackPanel x:Name="addressPart" Grid.Row="2" Margin="0,6,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="addressLabel" Height="26" Style="{StaticResource Soft}" Text="Address" />
+                <TextBox x:Name="address" AutomationProperties.LabeledBy="{Binding ElementName=addressLabel}" KeyDown="OnFieldKeyDown" LostFocus="OnFieldLeft" MaxLength="300" Style="{StaticResource Field}" />
+              </StackPanel>
 
-            <TextBlock x:Name="keyLabel" Grid.Column="2" Style="{StaticResource Soft}" Text="Key" />
-            <PasswordBox x:Name="key" Grid.Row="1" Grid.Column="2" AutomationProperties.LabeledBy="{Binding ElementName=keyLabel}" KeyDown="OnKeyKeyDown" MaxLength="400" PasswordChanged="OnKeyChanged" Style="{StaticResource KeyField}" />
-            <Border x:Name="savedKey" Grid.Row="1" Grid.Column="2" Background="{DynamicResource Control}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed">
-              <TextBlock Margin="9,0" VerticalAlignment="Center" AutomationProperties.Name="A key is saved" Text="&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;" />
-            </Border>
-            <Button x:Name="keyButton" Grid.Row="1" Grid.Column="3" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnKeyButton" Content="Save" Style="{StaticResource QuietAction}" />
+              <TextBlock x:Name="keyLabel" Grid.Column="2" Style="{StaticResource Soft}" Text="Key" />
+              <PasswordBox x:Name="key" Grid.Row="1" Grid.Column="2" AutomationProperties.LabeledBy="{Binding ElementName=keyLabel}" KeyDown="OnKeyKeyDown" MaxLength="400" PasswordChanged="OnKeyChanged" Style="{StaticResource KeyField}" />
+              <Border x:Name="savedKey" Grid.Row="1" Grid.Column="2" Background="{DynamicResource Control}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed">
+                <TextBlock Margin="9,0" VerticalAlignment="Center" AutomationProperties.Name="A key is saved" Text="&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;" />
+              </Border>
+              <Button x:Name="keyButton" Grid.Row="1" Grid.Column="3" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnKeyButton" Content="Save" Style="{StaticResource QuietAction}" />
 
-            <StackPanel Grid.RowSpan="2" Grid.Column="4" Margin="0,-3,0,0" VerticalAlignment="Center">
-              <CheckBox x:Name="sendsText" Checked="OnTick" Content="Send the start of each document" Style="{StaticResource Tick}" Unchecked="OnTick" />
-              <CheckBox x:Name="suggestsNames" Margin="0,10,0,0" Checked="OnTick" Content="Suggest clearer names" Style="{StaticResource Tick}" Unchecked="OnTick" />
-            </StackPanel>
-          </Grid>
+              <StackPanel Grid.RowSpan="2" Grid.Column="4" Margin="0,-3,0,0" VerticalAlignment="Center">
+                <CheckBox x:Name="sendsText" Checked="OnTick" Content="Send the start of each document" Style="{StaticResource Tick}" Unchecked="OnTick" />
+                <CheckBox x:Name="suggestsNames" Margin="0,10,0,0" Checked="OnTick" Content="Suggest clearer names" Style="{StaticResource Tick}" Unchecked="OnTick" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
         </StackPanel>
       </StackPanel>
     </Border>
