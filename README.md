@@ -2,7 +2,7 @@
 
 <h1 align="center">Secretary</h1>
 
-<p align="center">Files your loose documents and installers, finds the copies, and shows what fills the drive.<br>
+<p align="center">Files your loose documents and installers, finds the copies, and shows what fills your drives and your memory.<br>
 One program of about 300 KB for Windows. It stays offline unless you set up the optional assistant.</p>
 
 <p align="center">
@@ -11,10 +11,12 @@ One program of about 300 KB for Windows. It stays offline unless you set up the 
 <a href="#duplicates">Duplicates</a> ·
 <a href="#filing">Filing</a> ·
 <a href="#assistant">Assistant</a> ·
+<a href="#disk-space-and-largest-files">Drives</a> ·
+<a href="#this-pc">This PC</a> ·
 <a href="#build">Build</a>
 </p>
 
-![Secretary on Windows 11: what fills drive C, folder by folder](docs/disk-space.png)
+![Secretary on Windows 11, just after it tidied: what moved and where to](docs/organized.png)
 
 > [!IMPORTANT]
 > Secretary starts organizing as soon as it opens. To see the plan first, start it with `Secretary.exe --preview`:
@@ -22,13 +24,20 @@ One program of about 300 KB for Windows. It stays offline unless you set up the 
 
 ## What is in it
 
-| Tab | What you get |
+Three steps, in order, each with a **Next** button:
+
+| Step | What you get |
 |---|---|
-| Disk space | Columns from the drive down to the folder that weighs the most |
-| Largest files | The 300 biggest files on the drive |
-| Organized | Every run, what moved where, what stayed and why, with Undo |
-| Duplicates | Files with the same content, and one click to set the extra copies aside |
-| Filing | A topic folder for each document, a publisher folder for each installer |
+| 1. Organized | What just moved and where to, what stayed and why, with Undo |
+| 2. Duplicates | Files with the same content, and one button to set the extra copies aside |
+| 3. Filing | A topic folder for each document, a publisher folder for each installer |
+
+And two places to look around:
+
+| Place | What you get |
+|---|---|
+| Disk space | Every drive, USB sticks included: folders by size, and the 300 biggest files |
+| This PC | What is using the memory, what is in each slot, and what you can do about it |
 
 ## Download
 
@@ -65,7 +74,7 @@ directly on the Desktop or in Downloads, Documents, Pictures, Music, Videos, you
 A setup program is recognized by its name, its description or the installer engine inside it. Other programs stay where
 they are.
 
-![What moved, where from and where to, each with its own Undo](docs/organized.png)
+Undo appears on the row you point at or select, and Ctrl+Z works on it. **Undo all** takes back the whole run.
 
 ### What it leaves alone
 
@@ -91,9 +100,9 @@ Finds files with the same content anywhere in your profile: documents, installer
 and disk images. Projects, program folders and virtual machines are passed over. Two names of one file (hard links) are
 not counted as copies.
 
-![Files that exist more than once, with what stays and what can be set aside](docs/duplicates.png)
+![Files that exist more than once, with the copy that stays and the ones to set aside](docs/duplicates.png)
 
-A copy can be **set aside**, which moves it to `Downloads\Duplicates` and can be undone like any other move. Which copies
+One button sets aside every copy that may move; each file also has its own. Setting a copy aside moves it to `Downloads\Duplicates` and can be undone like any other move. Which copies
 may move follows one rule:
 
 - A copy in a folder of your own always stays. Folders you arranged never lose a file, and that includes a folder you
@@ -111,7 +120,7 @@ that still match are read whole.
 
 `Documents\PDFs` fills up. Filing suggests a folder inside it for each file, by topic (`Invoices`, `Taxes`, `Insurance`,
 `Travel`, `Contracts` and so on), and for installers by publisher. Untick a row to leave it out, or press Space on it,
-then press **File**. Every move can be undone.
+then press **File**. Files with no suggestion are tucked behind **Show … with no suggestion**. Every move can be undone.
 
 ![Suggestions from the built-in rules](docs/filing-rules.png)
 
@@ -129,8 +138,6 @@ The suggestions come from what can be read on your PC:
 A setup program whose product Windows already lists as installed, in the same version or a newer one, goes to
 `Downloads\Installers\Already installed`.
 
-![Installers filed by publisher, and one marked as already installed](docs/filing-installers.png)
-
 Scanned pages and PDFs with fonts of their own give no text, and protected PDFs give nothing. Their name still counts.
 The files come from anywhere, so every reader stops at a number of bytes, of letters and of milliseconds, and a package
 is read without asking Windows Installer to open it.
@@ -138,7 +145,8 @@ is read without asking Windows Installer to open it.
 ## Assistant
 
 Rules only go so far with a file named `scan0001.pdf`. With a key for a language model, or a model running on your own
-PC, the assistant can suggest the folder and a clearer name. It is off until you choose a provider.
+PC, the assistant can suggest the folder and a clearer name. It is off until you choose a provider: its row under Filing
+says which one is on and what it would be sent, and **Set up** or **Change** opens the settings.
 
 ![The assistant gave scan0001.pdf a folder and a readable name](docs/filing.png)
 
@@ -168,6 +176,12 @@ servers such as Ollama and LM Studio offer, and needs no key.
 
 ## Disk space and largest files
 
+Every drive with something in it is listed with its free space: internal disks, USB disks and sticks, and memory cards.
+The list follows as drives are plugged in and pulled out. Network and optical drives are left out. Drives are only read:
+Secretary organizes your own folders and nothing on another drive.
+
+![The drives of the PC above the folders of the chosen one](docs/disk-space.png)
+
 Columns run from the drive to the folder that weighs the most. The length of a bar is the folder's share of the one it is
 in, and the colors are what is inside. Click or use the arrow keys to go further, Enter or a double-click to open
 Explorer, F5 to read the drive again. Sizes are real space on disk. A file with several names counts once.
@@ -178,10 +192,23 @@ Secretary follows the Windows setting for light or dark:
 
 ![Duplicates in the dark theme](docs/dark.png)
 
+## This PC
+
+![Memory by program, the memory slots and the expansion slots](docs/this-pc.png)
+
+- **Memory** by program, all of a program's processes together, with a short description taken from the program's own
+  file. Windows, drivers and memory no single program owns have lines of their own, so the lines add up to what is in use.
+- **Memory slots** and **expansion slots**, as far as the PC's firmware reports them: which stick is where, and which
+  card is in which slot. Firmware is often wrong or silent, so a slot it cannot vouch for reads "Unknown", and hardware
+  that cannot be placed is listed apart.
+- **What you can do** follows from what was measured, such as which program is holding the most. There is no memory
+  "cleaner" and nothing is changed; two buttons open Windows' own Task Manager and Startup apps.
+
 ## Administrator rights
 
-They are used to read the drive, nothing else. On NTFS, Secretary reads the file table directly, which takes seconds.
-Other drives are read folder by folder.
+They are used to read drives and the PC's hardware list, nothing else. On the NTFS disks built into the PC, Secretary
+reads the file table directly, which takes seconds. Other drives, USB ones included, are read folder by folder through
+Windows.
 
 Files are moved with the rights of the person signed in at the desktop, even when someone else's administrator password
 was used to start the program. If that person cannot be identified, nothing is moved.
@@ -191,6 +218,7 @@ was used to start the program. If that person cannot be identified, nothing is m
 - If OneDrive backs up your Documents folder, organized documents are backed up too. Installers go to Downloads, which
   OneDrive does not back up.
 - A program that remembers a file by its full path, such as a list of recent files, will not find it after a move.
+- Slot names are the board maker's, so they may not match the print on the board.
 - The assistant was tested against a stand-in that speaks the same protocols, not against the providers themselves. If
   a model name has changed, type the new one.
 - Windows Installer packages are never marked "Already installed": their version is not read.
@@ -203,7 +231,7 @@ was used to start the program. If that person cannot be identified, nothing is m
 .\build.ps1
 ```
 
-Needs the .NET SDK 9.0.200 or newer. It builds, runs the 236 tests on made-up profiles in the temp folder, and writes
+Needs the .NET SDK 9.0.200 or newer. It builds, runs the 289 tests on made-up profiles in the temp folder, and writes
 `dist\Secretary.exe`. The file table tests use an NTFS image made by Windows 11.
 
 It targets .NET Framework 4.8 on purpose. A self-contained .NET program would unpack its libraries into the temp folder
