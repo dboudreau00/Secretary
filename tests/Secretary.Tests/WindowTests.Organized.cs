@@ -9,7 +9,7 @@ namespace Secretary.Tests;
 public partial class WindowTests
 {
   [Fact]
-  public Task OneFileIsPutBackFromTheSelectedRow() => OnScreen(isPreview: false, async window =>
+  public Task OneFileIsPutBackFromTheSelectedRow() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     var organized = Part<OrganizedView>(window, "organizedView");
@@ -58,7 +58,7 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task AFileThatCannotBePutBackSaysWhyAndKeepsItsUndo() => OnScreen(isPreview: false, async window =>
+  public Task AFileThatCannotBePutBackSaysWhyAndKeepsItsUndo() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     var organized = Part<OrganizedView>(window, "organizedView");
@@ -83,7 +83,7 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task APreviewListsWhereFilesWouldGoAndOffersNoUndo() => OnScreen(isPreview: true, async window =>
+  public Task APreviewListsWhereFilesWouldGoAndOffersNoUndo() => OnScreen(organizes: false, async window =>
   {
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     var organized = Part<OrganizedView>(window, "organizedView");
@@ -93,17 +93,21 @@ public partial class WindowTests
     var planned = rows.Items.Cast<MoveItem>().ToList();
     Assert.Equal(planned.Select(row => row.To).OrderBy(to => to, StringComparer.CurrentCultureIgnoreCase), planned.Select(row => row.To));
     Assert.All(planned, row => Assert.False(row.CanUndo));
-    Assert.Equal(Visibility.Collapsed, Part<Button>(organized, "sectionAction").Visibility);
+    Assert.Equal("Untick all", Part<Button>(organized, "sectionAction").Content);
     rows.SelectedIndex = 0;
     await Settle();
     Assert.All(Inside<Button>(rows), button => Assert.NotEqual(Visibility.Visible, button.Visibility));
     Theme.Apply(isDark: false);
     await Picture(window, "preview-organized-light");
+    organized.Select(OrganizedView.Stayed);
+    await Picture(window, "preview-stayed-light");
+    organized.Select(OrganizedView.InFolders);
+    await Picture(window, "preview-folders-light");
     Theme.Apply(isDark: true);
   });
 
   [Fact]
-  public Task WithNothingToShowOneLineSaysSo() => OnScreen(isPreview: false, async window =>
+  public Task WithNothingToShowOneLineSaysSo() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     var organized = Part<OrganizedView>(window, "organizedView");

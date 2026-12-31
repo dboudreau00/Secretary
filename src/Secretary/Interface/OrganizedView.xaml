@@ -5,21 +5,30 @@
     <DataTemplate DataType="{x:Type local:MoveItem}">
       <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="2*" />
           <ColumnDefinition Width="3*" />
-          <ColumnDefinition Width="150" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBlock Margin="0,0,12,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-        <TextBlock Grid.Column="1" Margin="0,0,12,0" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Route}">
+        <CheckBox x:Name="Include" Margin="-4,-3,8,-3" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat=Organize {0}}" IsChecked="{Binding IsIncluded, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Tick}" Visibility="Collapsed" />
+        <TextBlock x:Name="FileName" Grid.Column="1" Margin="0,0,12,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+        <TextBlock Grid.Column="2" Margin="0,0,12,0" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Route}">
           <Run Text="{Binding From, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" /><Run Foreground="{DynamicResource Ink}" Text="{Binding Destination, Mode=OneWay}" />
         </TextBlock>
         <!-- The button keeps its place while hidden, so nothing shifts under the pointer. -->
-        <DockPanel Grid.Column="2">
+        <DockPanel x:Name="Moved" Grid.Column="3" Width="150">
           <Button x:Name="UndoButton" Margin="8,-3,0,-3" AutomationProperties.AcceleratorKey="Ctrl+Z" AutomationProperties.Name="{Binding Name, StringFormat=Undo {0}}" Click="OnUndoOne" Content="Undo" DockPanel.Dock="Right" Style="{StaticResource QuietAction}" ToolTip="Ctrl+Z" Visibility="Hidden" />
           <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Soft}" Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
         </DockPanel>
       </Grid>
       <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding CanChoose}" Value="True">
+          <Setter TargetName="Include" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Moved" Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsIncluded}" Value="False">
+          <Setter TargetName="FileName" Property="Foreground" Value="{DynamicResource InkSoft}" />
+        </DataTrigger>
         <MultiDataTrigger>
           <MultiDataTrigger.Conditions>
             <Condition Binding="{Binding CanUndo}" Value="True" />
@@ -59,7 +68,7 @@
         <TextBlock Margin="0,0,16,0" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
         <TextBlock Grid.Column="1" Margin="0,0,16,0" Style="{StaticResource Soft}" Text="{Binding Contents}" TextTrimming="CharacterEllipsis" />
         <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{Binding SizeText}" />
-        <Button Grid.Column="3" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding Folder, StringFormat=Organize {0}}" Click="OnOrganizeFolder" Content="Organize" Style="{StaticResource QuietAction}" />
+        <Button Grid.Column="3" Margin="0,-3" HorizontalAlignment="Right" AutomationProperties.Name="{Binding Folder, StringFormat=Review {0}}" Click="OnReviewFolder" Content="Review" Style="{StaticResource QuietAction}" />
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
@@ -92,7 +101,7 @@
     <Border Grid.Column="1" Background="{DynamicResource Sheet}" CornerRadius="8" Padding="4,12,4,8">
       <DockPanel>
         <DockPanel Margin="16,0,14,10" DockPanel.Dock="Top">
-          <Button x:Name="sectionAction" Click="OnUndoAll" Content="Undo all" DockPanel.Dock="Right" Style="{StaticResource Action}" Visibility="Collapsed" />
+          <Button x:Name="sectionAction" Click="OnSectionAction" Content="Undo all" DockPanel.Dock="Right" Style="{StaticResource Action}" Visibility="Collapsed" />
           <TextBlock x:Name="sectionTitle" VerticalAlignment="Center" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" />
         </DockPanel>
         <Grid x:Name="skippedHeadings" Margin="16,0,22,8" DockPanel.Dock="Top" Visibility="Collapsed">

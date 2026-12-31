@@ -16,7 +16,7 @@
     <DockPanel MinHeight="50">
       <StackPanel Margin="16,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="undoButton" Click="OnUndoLatest" Content="Undo" Style="{StaticResource Action}" Visibility="Collapsed" />
-        <Button x:Name="organizeButton" Margin="8,0,0,0" Click="OnOrganizeNow" Content="Organize now" Style="{StaticResource PrimaryAction}" Visibility="Collapsed" />
+        <Button x:Name="organizeButton" Margin="8,0,0,0" Click="OnOrganize" Content="Organize" Style="{StaticResource PrimaryAction}" Visibility="Collapsed" />
       </StackPanel>
       <StackPanel AutomationProperties.LiveSetting="Polite">
         <TextBlock x:Name="outcome" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -28,7 +28,7 @@
     <!-- The three steps in order. The two places that are not steps sit apart, on the right. -->
     <DockPanel Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
       <StackPanel Orientation="Horizontal">
-        <RadioButton x:Name="organizedTab" AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Organized" GroupName="Tabs" Style="{StaticResource Step}" Tag="1" />
+        <RadioButton x:Name="organizedTab" AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Organize" GroupName="Tabs" Style="{StaticResource Step}" Tag="1" />
         <Path Style="{StaticResource StepArrow}" />
         <RadioButton x:Name="duplicatesTab" AutomationProperties.PositionInSet="2" AutomationProperties.SizeOfSet="3" Checked="OnTabChecked" Content="Duplicates" GroupName="Tabs" Style="{StaticResource Step}" Tag="2" />
         <Path Style="{StaticResource StepArrow}" />
@@ -62,7 +62,7 @@
       <!-- Hidden, not collapsed: the folder view sizes its columns by its width while a drive is read. -->
       <local:DiskView x:Name="diskView" ShowRequested="OnShowRequested" Visibility="Hidden" />
       <local:LargestView x:Name="largestView" ShowRequested="OnShowRequested" Visibility="Collapsed" />
-      <local:OrganizedView x:Name="organizedView" FolderRequested="OnFolderRequested" ShowRequested="OnShowRequested" UndoRequested="OnUndoRequested" Visibility="Collapsed" />
+      <local:OrganizedView x:Name="organizedView" ChoiceChanged="OnChoiceChanged" FolderRequested="OnFolderRequested" ShowRequested="OnShowRequested" UndoRequested="OnUndoRequested" Visibility="Collapsed" />
       <local:DuplicatesView x:Name="duplicatesView" SetAsideRequested="OnSetAsideRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
       <local:FilingView x:Name="filingView" FileRequested="OnFileRequested" ShowRequested="OnShowRequested" Visibility="Collapsed" />
       <local:PcView x:Name="pcView" Visibility="Collapsed" />

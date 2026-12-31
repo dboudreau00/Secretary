@@ -28,9 +28,11 @@ sealed class Organizer : IDisposable
 
   internal static Organizer ForFolders(Places places) => new(places, null);
 
-  public Plan PlanLooseFiles() => As(() => NewPlanner().PlanLooseFiles());
+  public Plan PlanLooseFiles(IReadOnlyList<string>? more = null) => As(() => NewPlanner().PlanLooseFiles(more));
 
-  public Plan PlanFolder(string folder) => As(() => NewPlanner().PlanFolder(folder));
+  // The files the user ticked, looked at again: one may have changed since, and new names are chosen for these alone.
+  public Plan PlanChosen(IReadOnlyList<PlannedMove> chosen) => As(() => NewPlanner().PlanMoves(chosen.Select(move =>
+    new WantedMove(move.Source, Path.GetDirectoryName(move.Target)!, Path.GetFileName(move.Source), move.IsInstaller, move.Size, move.LastWrite))));
 
   // Null when there is nothing to move, so an uneventful run leaves no history file.
   public Run? Execute(Plan plan, CancellationToken cancel) => plan.Moves.Count == 0 ? null : As(() =>

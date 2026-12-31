@@ -57,7 +57,8 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   IReadOnlyList<InstalledProgram> installed = Array.Empty<InstalledProgram>();
   public void Dispose() => sandbox.Dispose();
 
-  Task OnScreen(bool isPreview, Func<MainWindow, Task> work, Action? before = null) => screen.Dispatcher.InvokeAsync(async () =>
+  // organizes: press Organize once the window has looked, so the test starts with the files moved.
+  Task OnScreen(bool organizes, Func<MainWindow, Task> work, Action? before = null) => screen.Dispatcher.InvokeAsync(async () =>
   {
     before?.Invoke();
     screen.Failure = new TaskCompletionSource<bool>();
@@ -66,7 +67,9 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
       var organizer = Organizer.ForFolders(sandbox.Places);
       organizer.Installed = () => installed;
       return organizer;
-    }, isPreview, _ => MadeUpDrive(), new AssistantClient(provider))
+    }, _ => MadeUpDrive(), new AssistantClient(provider),
+      // The drives are made up too, so no picture shows what is in the PC running the tests.
+      () => new[] { Internal, Second, Stick })
     { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
     window.Show();
     try
@@ -79,29 +82,44 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     {
       await window.StartAsync();
       await Settle();
+      if (organizes) await Organize(window);
       await work(window);
     }
   }).Task.Unwrap();
 
   static Task Settle() => Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;
 
+  static async Task Organize(MainWindow window)
+  {
+    var organize = Part<Button>(window, "organizeButton");
+    if (organize.Visibility != Visibility.Visible) return;
+    Click(organize);
+    await Until(() => Part<OrganizedView>(window, "organizedView").IsEnabled);
+  }
+
   [Fact]
-  public Task AFolderIsOrganizedOnlyWhenAsked() => OnScreen(isPreview: false, async window =>
+  public Task AFolderIsOrganizedOnlyWhenAsked() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
-    var organized = Part<OrganizedView>(window, "organizedView");
-    organized.Select(OrganizedView.InFolders);
-    await Settle();
+    await Review(window, @"Documents\Taxes\2025");
     Assert.True(File.Exists(sandbox.PathOf(@"Documents\Taxes\2025\Return.pdf")));
 
-    var organize = Inside<Button>(Part<ListBox>(organized, "rows")).First(button => button.DataContext is FindItem { Folder: @"Documents\Taxes\2025" });
-    organize.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    await Until(() => Part<TextBlock>(window, "outcome").Text == "Organized 2 documents");
+    await Organize(window);
 
+    Assert.Equal("Organized 2 documents", Part<TextBlock>(window, "outcome").Text);
     Assert.True(File.Exists(sandbox.PathOf(@"Documents\PDFs\Return.pdf")));
     Assert.True(File.Exists(sandbox.PathOf(@"Downloads\Printer\driver-setup.exe")));
     Assert.Equal(2, sandbox.History().Runs.Count);
   });
+
+  static async Task Review(MainWindow window, string folder)
+  {
+    var organized = Part<OrganizedView>(window, "organizedView");
+    organized.Select(OrganizedView.InFolders);
+    await Settle();
+    Click(Inside<Button>(Part<ListBox>(organized, "rows")).First(button => button.DataContext is FindItem find && find.Folder == folder));
+    await Until(() => organized.IsEnabled);
+  }
 
   static IEnumerable<T> Inside<T>(DependencyObject owner) where T : DependencyObject
   {
@@ -202,7 +220,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   }
 
   [Fact]
-  public Task OrganizesOnStartAndUndoes() => OnScreen(isPreview: false, async window =>
+  public Task OrganizesWhenAskedAndUndoes() => OnScreen(organizes: true, async window =>
   {
     var outcome = Part<TextBlock>(window, "outcome");
     Assert.Equal("Organized 7 documents and 2 installers", outcome.Text);
@@ -223,19 +241,54 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task APreviewIsStillThereAfterAFolderIsOrganized() => OnScreen(isPreview: true, async window =>
+  public Task AReviewedFolderJoinsTheListAndNothingMoves() => OnScreen(organizes: false, async window =>
+  {
+    var before = sandbox.Snapshot();
+    await Review(window, @"Documents\Taxes\2025");
+
+    Assert.Equal("Organize 11 files", Part<Button>(window, "organizeButton").Content);
+    Assert.Equal(11, Part<ListBox>(Part<OrganizedView>(window, "organizedView"), "rows").Items.Count);
+    Assert.Equal(before, sandbox.Snapshot());
+  });
+
+  [Fact]
+  public Task AnUntickedFileStaysWhereItIsAndStaysListed() => OnScreen(organizes: false, async window =>
   {
     var organized = Part<OrganizedView>(window, "organizedView");
-    organized.Select(OrganizedView.InFolders);
-    await Settle();
-    Inside<Button>(Part<ListBox>(organized, "rows")).First(button => button.DataContext is FindItem { Folder: @"Documents\Taxes\2025" })
-      .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    await Until(() => Part<TextBlock>(window, "outcome").Text == "Organized 2 documents");
+    var rows = Part<ListBox>(organized, "rows");
+    var organize = Part<Button>(window, "organizeButton");
+    var all = Part<Button>(organized, "sectionAction");
 
-    Assert.Equal(Visibility.Visible, Part<Button>(window, "organizeButton").Visibility);
+    Assert.Equal("Untick all", all.Content);
+    Click(all);
+    Assert.Equal(("Organize", false, "Tick all"), (organize.Content, organize.IsEnabled, all.Content));
+    Click(all);
+    Assert.Equal(("Organize 9 files", true), (organize.Content, organize.IsEnabled));
+    rows.Items.Cast<MoveItem>().Single(row => row.Name == "Ideas.txt").IsIncluded = false;
+    Assert.Equal("Organize 8 files", organize.Content);
+    await Picture(window, "unticked-dark");
+
+    await Organize(window);
+
+    Assert.True(File.Exists(sandbox.PathOf(@"Desktop\Ideas.txt")));
+    Assert.True(File.Exists(sandbox.PathOf(@"Documents\Word documents\Cover letter.docx")));
     organized.Select(OrganizedView.Planned);
     await Settle();
-    Assert.Equal(9, Part<ListBox>(organized, "rows").Items.Count);
+    var left = Assert.Single(rows.Items.Cast<MoveItem>());
+    Assert.Equal(("Ideas.txt", false), (left.Name, left.IsIncluded));
+    Assert.False(organize.IsEnabled);
+  });
+
+  [Fact]
+  public Task AFileThatChangedAfterItWasListedStays() => OnScreen(organizes: false, async window =>
+  {
+    sandbox.Write(@"Desktop\Ideas.txt", "more ideas than before");
+
+    await Organize(window);
+
+    Assert.True(File.Exists(sandbox.PathOf(@"Desktop\Ideas.txt")));
+    Assert.True(File.Exists(sandbox.PathOf(@"Documents\Word documents\Cover letter.docx")));
+    Assert.Equal("Organized 6 documents and 2 installers", Part<TextBlock>(window, "outcome").Text);
   });
 
   static async Task Until(Func<bool> isTrue)
@@ -249,26 +302,29 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   }
 
   [Fact]
-  public Task PreviewMovesNothingUntilAsked() => OnScreen(isPreview: true, async window =>
+  public Task OpeningMovesNothingUntilAsked()
   {
-    var before = sandbox.Snapshot();
-    Assert.Equal("7 documents and 2 installers would be organized", Part<TextBlock>(window, "outcome").Text);
-    Assert.False(Directory.Exists(sandbox.Places.HistoryFolder));
-    await Picture(window, "preview");
+    string before = "";
+    return OnScreen(organizes: false, async window =>
+    {
+      Assert.Equal(before, string.Join("|", sandbox.Snapshot()));
+      Assert.Equal("Found 7 documents and 2 installers", Part<TextBlock>(window, "outcome").Text);
+      Assert.False(Directory.Exists(sandbox.Places.HistoryFolder));
+      await Picture(window, "found-dark");
 
-    var organize = Part<Button>(window, "organizeButton");
-    var label = Inside<TextBlock>(organize).Single();
-    Assert.Equal("Organize now", label.Text);
-    Assert.NotEqual(((SolidColorBrush)organize.Background).Color, ((SolidColorBrush)label.Foreground).Color);
-    organize.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    await Until(() => organize.Visibility == Visibility.Collapsed);
+      var organize = Part<Button>(window, "organizeButton");
+      var label = Inside<TextBlock>(organize).Single();
+      Assert.Equal("Organize 9 files", label.Text);
+      Assert.NotEqual(((SolidColorBrush)organize.Background).Color, ((SolidColorBrush)label.Foreground).Color);
+      await Organize(window);
 
-    Assert.Equal("Organized 7 documents and 2 installers", Part<TextBlock>(window, "outcome").Text);
-    Assert.NotEqual(before, sandbox.Snapshot());
-  });
+      Assert.Equal(Visibility.Collapsed, organize.Visibility);
+      Assert.Equal("Organized 7 documents and 2 installers", Part<TextBlock>(window, "outcome").Text);
+    }, before: () => before = string.Join("|", sandbox.Snapshot()));
+  }
 
   [Fact]
-  public Task EveryViewShowsItsContent() => OnScreen(isPreview: false, async window =>
+  public Task EveryViewShowsItsContent() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "diskTab").IsChecked = true;
     var disk = Part<DiskView>(window, "diskView");
@@ -295,6 +351,8 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Part<RadioButton>(window, "diskTab").IsChecked = true;
     Part<RadioButton>(window, "foldersTab").IsChecked = true;
     await Picture(window, "disk-light");
+    Part<RadioButton>(window, "largestTab").IsChecked = true;
+    await Picture(window, "largest-light");
     Part<RadioButton>(window, "organizedTab").IsChecked = true;
     organized.SelectNewestRun();
     await Picture(window, "organized-light");
@@ -302,7 +360,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task CopiesAreSetAsideOnlyWhenAsked() => OnScreen(isPreview: false, async window =>
+  public Task CopiesAreSetAsideOnlyWhenAsked() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "duplicatesTab").IsChecked = true;
     var duplicates = Part<DuplicatesView>(window, "duplicatesView");
@@ -342,7 +400,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task FilesAreFiledByRulesAndByTheAssistant() => OnScreen(isPreview: false, async window =>
+  public Task FilesAreFiledByRulesAndByTheAssistant() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
@@ -360,6 +418,9 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
     Assert.Equal(Visibility.Collapsed, ask.Visibility);
     Assert.Equal(Visibility.Collapsed, Part<StackPanel>(filing, "details").Visibility);
     await Picture(window, "filing-off-dark");
+    Theme.Apply(isDark: false);
+    await Picture(window, "filing-off-light");
+    Theme.Apply(isDark: true);
 
     // Choosing a provider shows its model, and nothing can be asked without a key.
     var choices = Part<ItemsControl>(filing, "providers").Items.Cast<RadioButton>().ToList();
@@ -414,7 +475,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   }, before: () => sandbox.Write(@"Downloads\scan0001.pdf", "the words inside"));
 
   [Fact]
-  public Task AnAssistantProblemIsSaidAndNothingChanges() => OnScreen(isPreview: false, async window =>
+  public Task AnAssistantProblemIsSaidAndNothingChanges() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
@@ -434,7 +495,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task AnInstallerOfAnInstalledProgramIsFiledButNeverAskedAbout() => OnScreen(isPreview: false, async window =>
+  public Task AnInstallerOfAnInstalledProgramIsFiledButNeverAskedAbout() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
@@ -469,7 +530,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task ACustomServerOnThisPcIsAskedAtItsAddress() => OnScreen(isPreview: false, async window =>
+  public Task ACustomServerOnThisPcIsAskedAtItsAddress() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
@@ -500,7 +561,7 @@ public partial class WindowTests : IClassFixture<InterfaceThread>, IDisposable
   });
 
   [Fact]
-  public Task SpaceTicksARowAndANarrowWindowStillFits() => OnScreen(isPreview: false, async window =>
+  public Task SpaceTicksARowAndANarrowWindowStillFits() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");

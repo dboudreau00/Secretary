@@ -27,7 +27,7 @@ public partial class WindowTests
   Task OnDrives(Func<string, DiskScan> open, Func<MainWindow, Task> work) => screen.Dispatcher.InvokeAsync(async () =>
   {
     screen.Failure = new TaskCompletionSource<bool>();
-    var window = new MainWindow(() => Organizer.ForFolders(sandbox.Places), isPreview: true, root =>
+    var window = new MainWindow(() => Organizer.ForFolders(sandbox.Places), root =>
     {
       lock (opened) opened.Add(root);
       return open(root);

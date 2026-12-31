@@ -25,10 +25,12 @@ sealed class Planner
     this.shortcutTargets = shortcutTargets;
   }
 
-  public Plan PlanLooseFiles()
+  // The loose files, and those of any folder the user asked to look at. One planner, so no two get the same new name.
+  public Plan PlanLooseFiles(IEnumerable<string>? more = null)
   {
     var plan = new Plan();
-    foreach (string folder in places.LandingFolders()) AddFolder(folder, plan);
+    foreach (string folder in places.LandingFolders().Concat(more ?? Array.Empty<string>()).Distinct(StringComparer.OrdinalIgnoreCase))
+      AddFolder(folder, plan);
     return plan;
   }
 

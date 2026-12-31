@@ -9,7 +9,7 @@ namespace Secretary.Tests;
 public partial class WindowTests
 {
   [Fact]
-  public Task EveryMovableCopyIsSetAsideInOneRunThatOneUndoPutsBack() => OnScreen(isPreview: false, async window =>
+  public Task EveryMovableCopyIsSetAsideInOneRunThatOneUndoPutsBack() => OnScreen(organizes: true, async window =>
   {
     // Written after the start, so they lie where they are written. Two files share a name but not their content.
     void Twice(string first, string second, char fill, int length)
