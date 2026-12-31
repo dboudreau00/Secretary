@@ -11,7 +11,7 @@ public partial class WindowTests
   static bool IsShown(MainWindow window, string name) => Part<UIElement>(window, name).Visibility == Visibility.Visible;
 
   [Fact]
-  public Task OpensOnOrganizedAndNextWalksTheSteps() => OnScreen(isPreview: false, async window =>
+  public Task OpensOnOrganizedAndNextWalksTheSteps() => OnScreen(organizes: true, async window =>
   {
     var next = Part<Button>(window, "nextButton");
     Assert.True(Part<RadioButton>(window, "organizedTab").IsChecked);
@@ -34,7 +34,7 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task DiskSpaceIsOnePlaceWithBothLists() => OnScreen(isPreview: false, async window =>
+  public Task DiskSpaceIsOnePlaceWithBothLists() => OnScreen(organizes: true, async window =>
   {
     var disk = Part<RadioButton>(window, "diskTab");
     disk.IsChecked = true;
@@ -74,16 +74,15 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task OrganizeNowIsTheMainButtonOnlyOnItsOwnStep() => OnScreen(isPreview: true, async window =>
+  public Task TheOrganizeButtonBelongsToItsOwnStep() => OnScreen(organizes: false, async window =>
   {
     var organize = Part<Button>(window, "organizeButton");
-    Assert.Same(window.FindResource("PrimaryAction"), organize.Style);
+    Assert.Equal(Visibility.Visible, organize.Visibility);
     (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
     await Picture(window, "flow-preview-narrow-dark");
 
     Part<RadioButton>(window, "filingTab").IsChecked = true;
-    Assert.Equal(Visibility.Visible, organize.Visibility);
-    Assert.Same(window.FindResource("Action"), organize.Style);
+    Assert.Equal(Visibility.Collapsed, organize.Visibility);
     var filing = Part<FilingView>(window, "filingView");
     await Until(() => Part<TextBlock>(filing, "progressText").Text != "Reading your files" || Part<FrameworkElement>(filing, "results").Visibility == Visibility.Visible);
     await Picture(window, "flow-preview-filing-narrow-dark");

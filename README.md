@@ -3,7 +3,7 @@
 <h1 align="center">Secretary</h1>
 
 <p align="center">Files your loose documents and installers, finds the copies, and shows what fills your drives and your memory.<br>
-One program of about 300 KB for Windows. It stays offline unless you set up the optional assistant.</p>
+One program of about 400 KB for Windows. It stays offline unless you set up the optional assistant.</p>
 
 <p align="center">
 <a href="https://github.com/dboudreau00/Secretary/releases/latest"><b>Download Secretary.exe</b></a> ·
@@ -16,11 +16,11 @@ One program of about 300 KB for Windows. It stays offline unless you set up the 
 <a href="#build">Build</a>
 </p>
 
-![Secretary on Windows 11, just after it tidied: what moved and where to](docs/organized.png)
+![Secretary on Windows 11: what it found and where each file would go](docs/found.png)
 
 > [!IMPORTANT]
-> Secretary starts organizing as soon as it opens. To see the plan first, start it with `Secretary.exe --preview`:
-> nothing moves until you press **Organize now**. Every move it makes can be undone, and it never deletes a file.
+> Opening Secretary moves nothing. It looks, shows what it found, and waits for you to choose.
+> Every move it makes can be undone, and it never deletes a file.
 
 ## What is in it
 
@@ -28,7 +28,7 @@ Three steps, in order, each with a **Next** button:
 
 | Step | What you get |
 |---|---|
-| 1. Organized | What just moved and where to, what stayed and why, with Undo |
+| 1. Organize | What it found and where it would go, for you to choose; what stayed and why; Undo |
 | 2. Duplicates | Files with the same content, and one button to set the extra copies aside |
 | 3. Filing | A topic folder for each document, a publisher folder for each installer |
 
@@ -55,8 +55,10 @@ Get-FileHash .\Secretary.exe -Algorithm SHA256
 
 ## Organize
 
-When it opens, Secretary moves the loose documents and installers of your profile into folders: the files lying
-directly on the Desktop or in Downloads, Documents, Pictures, Music, Videos, your profile folder or the OneDrive folder.
+When it opens, Secretary looks for loose documents and installers in your profile: the files lying directly on the
+Desktop or in Downloads, Documents, Pictures, Music, Videos, your profile folder or the OneDrive folder. It lists each
+one with the folder it would go to. Untick any that should stay, or press Space on it, then press **Organize**. Each
+file is looked at again first: one that changed or is now open stays put. F5 looks again.
 
 | Files | Go to |
 |---|---|
@@ -74,24 +76,27 @@ directly on the Desktop or in Downloads, Documents, Pictures, Music, Videos, you
 A setup program is recognized by its name, its description or the installer engine inside it. Other programs stay where
 they are.
 
-Undo appears on the row you point at or select, and Ctrl+Z works on it. **Undo all** takes back the whole run.
+After a move, Undo appears on the row you point at or select, and Ctrl+Z works on it. **Undo all** takes back the
+whole run.
+
+![What moved and where to](docs/organized.png)
 
 ### What it leaves alone
 
-- **Files already in a folder.** The whole profile is searched, and these are listed under "Already in a folder" with an
-  Organize button for each folder. Projects, program folders and virtual machines are not listed at all.
+- **Files already in a folder.** The whole profile is searched, and these are listed under "Already in a folder" with a
+  Review button for each folder, which adds its files to the list to choose from. Projects, program folders and virtual machines are not listed at all.
 - **Files in use:** open in a program, still downloading, or opened by a shortcut on the desktop, taskbar or Start menu.
 - **Files stored only in the cloud,** empty files, hidden files and links.
 - **Files you put back.** Undo one, or move it back yourself, and later runs leave it there.
 
 ![Files that stayed, with the reason](docs/left-alone.png)
 
-![Folders that hold more documents and installers, each organized only when you ask](docs/in-folders.png)
+![Folders that hold more documents and installers, each looked into only when you ask](docs/in-folders.png)
 
 ### Undo
 
 Every move is written to `%LOCALAPPDATA%\Secretary\History` before it happens. Undo the last run from the top of the
-window, or any earlier run or single file under Organized. Nothing is deleted or overwritten: a second file with the same
+window, or any earlier run or single file under Organize. Nothing is deleted or overwritten: a second file with the same
 name becomes `name (2)`.
 
 ## Duplicates
@@ -231,14 +236,13 @@ was used to start the program. If that person cannot be identified, nothing is m
 .\build.ps1
 ```
 
-Needs the .NET SDK 9.0.200 or newer. It builds, runs the 289 tests on made-up profiles in the temp folder, and writes
+Needs the .NET SDK 9.0.200 or newer. It builds, runs the 291 tests on made-up profiles in the temp folder, and writes
 `dist\Secretary.exe`. The file table tests use an NTFS image made by Windows 11.
 
 It targets .NET Framework 4.8 on purpose. A self-contained .NET program would unpack its libraries into the temp folder
 at every start, which is no place for the libraries of an elevated program.
 
-The light pictures come from a Windows 11 test machine with made-up files, with a stand-in for the provider. The dark
-picture and the one with a saved key are drawn by the tests from a made-up profile.
+The pictures are drawn by the tests from a made-up profile, drives and PC, with a stand-in for the provider.
 
 ## License
 

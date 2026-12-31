@@ -34,7 +34,7 @@ public partial class WindowTests
   }
 
   [Fact]
-  public Task ThisPcShowsMemoryAndSlots() => OnScreen(isPreview: false, async window =>
+  public Task ThisPcShowsMemoryAndSlots() => OnScreen(organizes: true, async window =>
   {
     var pc = Part<PcView>(window, "pcView");
     int reads = 0;
@@ -90,7 +90,7 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task ThisPcSaysWhenNothingIsReported() => OnScreen(isPreview: false, async window =>
+  public Task ThisPcSaysWhenNothingIsReported() => OnScreen(organizes: true, async window =>
   {
     var pc = Part<PcView>(window, "pcView");
     pc.Source = () => new PcReport(null, Array.Empty<MemorySlot>(), new SlotReport(Array.Empty<SlotContent>(), Array.Empty<PciPart>(), 0), false);

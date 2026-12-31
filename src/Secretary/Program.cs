@@ -9,18 +9,18 @@ namespace Secretary;
 static class Program
 {
   [STAThread]
-  static int Main(string[] arguments)
+  static int Main()
   {
     // An elevated program must not pick up libraries lying next to it, for instance in Downloads.
     Native.SetDefaultDllDirectories(Native.SearchSystem32);
     using var single = new Mutex(true, @"Local\Secretary", out bool isFirst);
-    if (isFirst) return Run(arguments);
+    if (isFirst) return Run();
     ShowRunning();
     return 0;
   }
 
   [MethodImpl(MethodImplOptions.NoInlining)]
-  static int Run(string[] arguments)
+  static int Run()
   {
     var app = new App();
     app.InitializeComponent();
@@ -31,7 +31,7 @@ static class Program
       app.Shutdown(1);
     };
     Theme.Follow();
-    var window = new MainWindow(Organizer.ForDesktopUser, arguments.Contains("--preview", StringComparer.OrdinalIgnoreCase));
+    var window = new MainWindow(Organizer.ForDesktopUser);
     window.Loaded += async (_, _) => await window.StartAsync();
     return app.Run(window);
   }

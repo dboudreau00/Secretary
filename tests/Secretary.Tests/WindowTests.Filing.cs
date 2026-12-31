@@ -11,7 +11,7 @@ public partial class WindowTests
   static void Click(FrameworkElement owner, string name) => Part<Button>(owner, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
   [Fact]
-  public Task FilingShowsSuggestionsAndKeepsTheAssistantPutAway() => OnScreen(isPreview: false, async window =>
+  public Task FilingShowsSuggestionsAndKeepsTheAssistantPutAway() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");
@@ -59,7 +59,7 @@ public partial class WindowTests
   });
 
   [Fact]
-  public Task WithNoSuggestionsThereIsNothingToFileAndTheFilesCanStillBeShown() => OnScreen(isPreview: false, async window =>
+  public Task WithNoSuggestionsThereIsNothingToFileAndTheFilesCanStillBeShown() => OnScreen(organizes: true, async window =>
   {
     Part<RadioButton>(window, "filingTab").IsChecked = true;
     var filing = Part<FilingView>(window, "filingView");

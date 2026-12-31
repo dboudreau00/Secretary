@@ -13,7 +13,6 @@ namespace Secretary.Interface;
 partial class MainWindow : Window
 {
   readonly Func<Organizer?> findOrganizer;
-  readonly bool isPreview;
   readonly Func<string, DiskScan> openDrive;
   readonly Func<IReadOnlyList<LocalDrive>> listDrives;
   readonly AssistantClient assistant;
@@ -24,18 +23,19 @@ partial class MainWindow : Window
   Plan plan = new();
   Run? latestRun;
   bool isMoving, isCloseWanted;
-  // In preview, the loose files have not been organized yet.
-  bool isPreviewPending;
-  // The Organized list stays off the screen until there is something to list.
+  // Folders the user asked to look into, and files an action could not move.
+  readonly List<string> reviewed = new();
+  readonly List<SkippedFile> refused = new();
+  // The Organize list stays off the screen until there is something to list.
   bool isListed;
   // What the Duplicates and Filing tabs show is read when a tab is opened, and again after files moved.
   bool areCopiesStale = true, isFilingStale = true;
   int filingSearch;
 
-  public MainWindow(Func<Organizer?> findOrganizer, bool isPreview, Func<string, DiskScan>? openDrive = null, AssistantClient? assistant = null,
+  public MainWindow(Func<Organizer?> findOrganizer, Func<string, DiskScan>? openDrive = null, AssistantClient? assistant = null,
     Func<IReadOnlyList<LocalDrive>>? listDrives = null)
   {
-    (this.findOrganizer, this.isPreview, this.openDrive) = (findOrganizer, isPreview, openDrive ?? (root => new DiskScan(root)));
+    (this.findOrganizer, this.openDrive) = (findOrganizer, openDrive ?? (root => new DiskScan(root)));
     this.assistant = assistant ?? new AssistantClient();
     this.listDrives = listDrives ?? LocalDrive.List;
     InitializeComponent();
@@ -53,39 +53,59 @@ partial class MainWindow : Window
     string systemDrive = Path.GetPathRoot(Environment.SystemDirectory);
     ShowDrives(systemDrive);
     diskView.ShowProgress("", "");
-    await OrganizeLooseFilesAsync();
+    await SurveyLooseFilesAsync();
     await Task.WhenAll(ScanAsync(systemDrive), SearchAsync());
   }
 
   // Organizing
 
-  async Task OrganizeLooseFilesAsync()
+  // Looks and lists. Nothing moves until the user presses the button.
+  async Task SurveyLooseFilesAsync()
   {
-    Say("Organizing your files");
+    Say("Looking for loose files");
     await MoveAsync(async () =>
     {
       organizer = await Task.Run(findOrganizer);
       if (organizer is null)
       {
-        Say("Nothing was moved", "The signed-in user could not be identified.");
+        Say("Nothing can be organized", "The signed-in user could not be identified.");
         return;
       }
       filingView.Use(organizer, assistant);
-      plan = await Task.Run(organizer.PlanLooseFiles);
-      if (isPreview) ShowPreview();
-      else await ExecuteAsync(plan);
+      await SurveyAsync();
+      SayFound();
     });
     await ShowOpenTabAsync();
   }
 
-  void ShowPreview()
+  async Task SurveyAsync()
+  {
+    var folders = reviewed.ToList();
+    plan = await Task.Run(() => organizer!.PlanLooseFiles(folders));
+    organizedView.Show(organizer!, Stayed(), plan);
+    isListed = true;
+    ShowViews();
+  }
+
+  List<SkippedFile> Stayed()
+  {
+    var listed = new HashSet<string>(plan.Moves.Select(move => move.Source), StringComparer.OrdinalIgnoreCase);
+    return plan.Skipped.Concat(refused.Where(file => !listed.Contains(file.Path)))
+      .GroupBy(file => file.Path, StringComparer.OrdinalIgnoreCase).Select(same => same.First()).ToList();
+  }
+
+  void SayFound()
   {
     int installers = plan.Moves.Count(move => move.IsInstaller);
-    Say(plan.Moves.Count == 0 ? "Nothing loose to organize" : $"{Wording.DocumentsAndInstallers(plan.Moves.Count - installers, installers)} would be organized",
-      "Preview. Nothing has moved.");
-    isPreviewPending = plan.Moves.Count > 0;
-    organizeButton.Visibility = isPreviewPending ? Visibility.Visible : Visibility.Collapsed;
-    ShowList(plan);
+    if (plan.Moves.Count == 0) Say("Nothing loose to organize");
+    else Say($"Found {Wording.DocumentsAndInstallers(plan.Moves.Count - installers, installers)}",
+      "These have not moved yet. Untick any you want to leave where they are.");
+    RemarkStayed(Stayed().Count);
+  }
+
+  void RemarkStayed(int stayed)
+  {
+    if (stayed > 0) Remark($"{Wording.Files(stayed)} left where {(stayed == 1 ? "it is" : "they are")}");
   }
 
   async Task ExecuteAsync(Plan wanted, Func<int, string>? outcome = null)
@@ -95,28 +115,20 @@ partial class MainWindow : Window
     int done = latestRun?.DoneCount ?? 0;
     Say(outcome is null || done == 0 ? Wording.Outcome(records) : outcome(done));
     areCopiesStale = isFilingStale = true;
-    int stayed = plan.Skipped.Count + records.Count(record => record.State == MoveState.Failed);
-    if (stayed > 0) Remark($"{Wording.Files(stayed)} left where {(stayed == 1 ? "it is" : "they are")}");
+    refused.AddRange(wanted.Skipped);
+    await SurveyAsync();
+    RemarkStayed(Stayed().Count + records.Count(record => record.State == MoveState.Failed));
     ShowUndo();
-    // Something else was moved while a preview is waiting: the preview is worked out again and stays.
-    if (isPreviewPending && wanted != plan)
-    {
-      var again = await Task.Run(organizer!.PlanLooseFiles);
-      again.Skipped.AddRange(wanted.Skipped);
-      plan = again;
-      isPreviewPending = plan.Moves.Count > 0;
-    }
-    else isPreviewPending = false;
-    organizeButton.Visibility = isPreviewPending ? Visibility.Visible : Visibility.Collapsed;
-    ShowList(isPreviewPending ? plan : null);
     organizedView.SelectNewestRun();
   }
 
-  void ShowList(Plan? preview)
+  // The button says how many files it would move, and belongs to the step that lists them.
+  void ShowOrganize()
   {
-    organizedView.Show(organizer!, plan.Skipped, preview);
-    isListed = true;
-    ShowViews();
+    int chosen = organizedView.Chosen.Count;
+    organizeButton.Content = chosen == 0 ? "Organize" : $"Organize {Wording.Files(chosen)}";
+    organizeButton.Visibility = organizedTab.IsChecked == true && plan.Moves.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    organizeButton.IsEnabled = !isMoving && chosen > 0;
   }
 
   // Only one change to the user's files at a time, and the window stays open until it is done.
@@ -133,7 +145,8 @@ partial class MainWindow : Window
     finally
     {
       isMoving = false;
-      undoButton.IsEnabled = organizeButton.IsEnabled = organizedView.IsEnabled = duplicatesView.IsEnabled = filingView.IsEnabled = true;
+      undoButton.IsEnabled = organizedView.IsEnabled = duplicatesView.IsEnabled = filingView.IsEnabled = true;
+      ShowOrganize();
       if (isCloseWanted) Close();
     }
   }
@@ -141,10 +154,19 @@ partial class MainWindow : Window
   async Task SearchAsync()
   {
     if (organizer is null) return;
-    organizedView.ShowFinds(await Task.Run(() => organizer.Search(closing.Token)));
+    var finds = await Task.Run(() => organizer.Search(closing.Token));
+    organizedView.ShowFinds(finds.Where(find => !reviewed.Any(folder => AreSame(folder, find.Path))).ToList());
   }
 
-  async void OnOrganizeNow(object sender, RoutedEventArgs click) => await MoveAsync(() => ExecuteAsync(plan));
+  async void OnOrganize(object sender, RoutedEventArgs click) => await MoveAsync(async () =>
+  {
+    var chosen = organizedView.Chosen;
+    var chosenPlan = await Task.Run(() => organizer!.PlanChosen(chosen));
+    await ExecuteAsync(chosenPlan);
+    if (latestRun is null) Say("Nothing was moved", WhyNot(chosenPlan));
+  });
+
+  void OnChoiceChanged() => ShowOrganize();
 
   async void OnUndoLatest(object sender, RoutedEventArgs click) => await UndoAsync(latestRun!, latestRun!.Records);
 
@@ -157,22 +179,21 @@ partial class MainWindow : Window
     Say(stuck.Count == 0 ? $"Put back {Wording.Files(wanted)}" : $"Put back {wanted - stuck.Count:N0} of {Wording.Files(wanted)}",
       stuck.Count == 0 ? null : $"{Path.GetFileName(stuck[0].Move.Target)}: {stuck[0].Problem}");
     ShowUndo();
-    organizedView.Refresh();
     areCopiesStale = isFilingStale = true;
+    await SurveyAsync();
     await ShowOpenTabAsync();
   });
 
+  // A folder's files join the list to choose from.
   async void OnFolderRequested(FolderFind find) => await MoveAsync(async () =>
   {
-    var folderPlan = await Task.Run(() => organizer!.PlanFolder(find.Path));
-    plan.Skipped.AddRange(folderPlan.Skipped);
+    reviewed.Add(find.Path);
     organizedView.RemoveFind(find);
-    await ExecuteAsync(folderPlan);
-    if (latestRun is null)
-    {
-      Say("Nothing was moved", $"Every file in {Path.GetFileName(find.Path)} was left where it is.");
-      organizedView.Select(OrganizedView.Stayed);
-    }
+    await SurveyAsync();
+    SayFound();
+    bool hasMoves = plan.Moves.Any(move => AreSame(Path.GetDirectoryName(move.Source)!, find.Path));
+    if (!hasMoves) Say($"Nothing to organize in {Path.GetFileName(find.Path)}", "Every file there stays where it is.");
+    organizedView.Select(hasMoves ? OrganizedView.Planned : OrganizedView.Stayed);
   });
 
   // Duplicates and filing
@@ -182,7 +203,6 @@ partial class MainWindow : Window
   {
     bool wasCurrent = !areCopiesStale;
     var copiesPlan = await Task.Run(() => organizer!.PlanCopies(sets));
-    plan.Skipped.AddRange(copiesPlan.Skipped);
     await ExecuteAsync(copiesPlan, done => $"Set aside {Wording.Copies(done)}");
     if (latestRun is null) Say("Nothing was set aside", WhyNot(copiesPlan));
 
@@ -196,7 +216,6 @@ partial class MainWindow : Window
   async void OnFileRequested(IReadOnlyList<Suggestion> chosen) => await MoveAsync(async () =>
   {
     var filingPlan = await Task.Run(() => organizer!.PlanFiling(chosen));
-    plan.Skipped.AddRange(filingPlan.Skipped);
     await ExecuteAsync(filingPlan, done => $"Filed {Wording.Files(done)}");
     if (latestRun is null) Say("Nothing was filed", WhyNot(filingPlan));
     await ShowOpenTabAsync();
@@ -259,7 +278,7 @@ partial class MainWindow : Window
   void OnRemark(object sender, RoutedEventArgs click)
   {
     organizedTab.IsChecked = true;
-    if (plan.Skipped.Count > 0) organizedView.Select(OrganizedView.Stayed);
+    organizedView.Select(OrganizedView.Stayed);
   }
 
   // Drives
@@ -408,8 +427,7 @@ partial class MainWindow : Window
     diskBar.Visibility = driveList.Visibility = When(isDisk);
     nextButton.Visibility = When(isOrganized || isDuplicates);
     nextButton.Content = isOrganized ? "Next: Duplicates" : "Next: Filing";
-    // Away from Organized the screen has its own main button, so this one steps back.
-    organizeButton.Style = (Style)FindResource(isOrganized ? "PrimaryAction" : "Action");
+    ShowOrganize();
   }
 
   void OnNext(object sender, RoutedEventArgs click)
@@ -434,6 +452,18 @@ partial class MainWindow : Window
     {
       press.Handled = true;
       await pcView.RefreshAsync();
+      return;
+    }
+    if (organizedTab.IsChecked == true && organizer is not null)
+    {
+      press.Handled = true;
+      await MoveAsync(async () =>
+      {
+        refused.Clear();
+        await SurveyAsync();
+        SayFound();
+      });
+      await SearchAsync();
       return;
     }
     if (shownDrive.Length == 0) return;

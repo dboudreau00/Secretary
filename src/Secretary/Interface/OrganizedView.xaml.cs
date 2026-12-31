@@ -7,15 +7,23 @@ namespace Secretary.Interface;
 
 partial class OrganizedView : UserControl
 {
-  public const string Planned = "Would be organized", Stayed = "Left where they are", InFolders = "Already in a folder";
+  public const string Planned = "Ready to organize", Stayed = "Left where they are", InFolders = "Already in a folder";
 
   Organizer? organizer;
   Plan? preview;
   IReadOnlyList<SkippedFile> skipped = Array.Empty<SkippedFile>();
   IReadOnlyList<FolderFind>? finds;
   bool isRefreshing;
+  // Kept while the program runs, so a file that was unticked stays unticked when the list is read again.
+  readonly HashSet<string> unticked = new(StringComparer.OrdinalIgnoreCase);
 
   public OrganizedView() => InitializeComponent();
+
+  // What would move if the user pressed the button now.
+  public IReadOnlyList<PlannedMove> Chosen =>
+    preview?.Moves.Where(move => !unticked.Contains(move.Source)).ToList() ?? (IReadOnlyList<PlannedMove>)Array.Empty<PlannedMove>();
+
+  public event Action? ChoiceChanged;
 
   public event Action<Run, IReadOnlyList<MoveRecord>>? UndoRequested;
   public event Action<FolderFind>? FolderRequested;
@@ -49,7 +57,7 @@ partial class OrganizedView : UserControl
     // A section with nothing in it is left out.
     var list = new List<SectionItem>();
     if (preview is { Moves.Count: > 0 })
-      list.Add(new SectionItem(Planned, preview.Moves.Count, ByDestination(preview.Moves.Select((move, number) => new MoveItem(null, new MoveRecord(number, move), places)))));
+      list.Add(new SectionItem(Planned, preview.Moves.Count, ByDestination(preview.Moves.Select((move, number) => Choosable(new MoveRecord(number, move), places)))));
     list.AddRange(organizer.History.Runs.Select(run =>
       new SectionItem(Wording.When(run.StartedUtc), run.Records.Count, ByDestination(run.Records.Select(record => new MoveItem(run, record, places))), run)));
     int moved = list.Count;
@@ -65,6 +73,17 @@ partial class OrganizedView : UserControl
     sections.SelectedItem = list.FirstOrDefault(section => section.Run is not null ? section.Run == selected?.Run : section.Title == selected?.Title) ?? list.FirstOrDefault();
     isRefreshing = false;
     ShowSection();
+  }
+
+  MoveItem Choosable(MoveRecord record, Places places)
+  {
+    var item = new MoveItem(null, record, places, unticked);
+    item.PropertyChanged += (_, _) =>
+    {
+      ShowSectionAction();
+      ChoiceChanged?.Invoke();
+    };
+    return item;
   }
 
   // Failures first, then by where the files went, so each folder's files sit together.
@@ -83,17 +102,33 @@ partial class OrganizedView : UserControl
     var section = sections.SelectedItem as SectionItem;
     sections.Visibility = sections.HasItems ? Visibility.Visible : Visibility.Collapsed;
     sectionTitle.Text = section is null ? "" : section.Run is null ? section.Title : $"Organized {char.ToLower(section.Title[0])}{section.Title.Substring(1)}";
-    sectionAction.Visibility = section?.Run is { DoneCount: > 0 } ? Visibility.Visible : Visibility.Collapsed;
     rows.ItemsSource = section?.Rows;
+    ShowSectionAction();
     var first = section?.Rows.FirstOrDefault();
     skippedHeadings.Visibility = first is SkippedItem ? Visibility.Visible : Visibility.Collapsed;
     findHeadings.Visibility = first is FindItem ? Visibility.Visible : Visibility.Collapsed;
     empty.Text = first is null ? "Nothing to organize" : "";
   }
 
-  void OnUndoAll(object sender, RoutedEventArgs click)
+  // One button: it undoes a whole run, or ticks and unticks the whole list.
+  void ShowSectionAction()
   {
-    if (sections.SelectedItem is SectionItem { Run: { } run }) UndoRequested?.Invoke(run, run.Records);
+    var section = sections.SelectedItem as SectionItem;
+    bool isPlanned = section?.Title == Planned;
+    sectionAction.Content = !isPlanned ? "Undo all" : section!.Rows.Cast<MoveItem>().All(item => item.IsIncluded) ? "Untick all" : "Tick all";
+    sectionAction.Visibility = isPlanned || section?.Run is { DoneCount: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+  }
+
+  void OnSectionAction(object sender, RoutedEventArgs click)
+  {
+    if (sections.SelectedItem is not SectionItem section) return;
+    if (section.Run is { } run) UndoRequested?.Invoke(run, run.Records);
+    else if (section.Title == Planned)
+    {
+      var items = section.Rows.Cast<MoveItem>().ToList();
+      bool include = !items.All(item => item.IsIncluded);
+      foreach (var item in items) item.IsIncluded = include;
+    }
   }
 
   void OnUndoOne(object sender, RoutedEventArgs click) => Undo((sender as FrameworkElement)?.DataContext);
@@ -106,7 +141,7 @@ partial class OrganizedView : UserControl
     if (row is MoveItem { CanUndo: true, Run: { } run } item) UndoRequested?.Invoke(run, new[] { item.Record });
   }
 
-  void OnOrganizeFolder(object sender, RoutedEventArgs click)
+  void OnReviewFolder(object sender, RoutedEventArgs click)
   {
     if ((sender as FrameworkElement)?.DataContext is FindItem item) FolderRequested?.Invoke(item.Find);
   }
@@ -126,6 +161,12 @@ partial class OrganizedView : UserControl
 
   void OnRowKeyDown(object sender, KeyEventArgs press)
   {
+    if (press.Key == Key.Space && press.OriginalSource is ListBoxItem && rows.SelectedItem is MoveItem { CanChoose: true } item)
+    {
+      item.IsIncluded = !item.IsIncluded;
+      press.Handled = true;
+      return;
+    }
     if (press.Key == Key.Enter && press.OriginalSource is ListBoxItem && PathOf(rows.SelectedItem) is { } path) ShowRequested?.Invoke(path);
   }
 }

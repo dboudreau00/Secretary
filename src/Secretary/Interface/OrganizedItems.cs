@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Secretary.Core;
 
 namespace Secretary.Interface;
@@ -17,10 +18,29 @@ sealed class SectionItem
   public string Spoken => $"{Title}, {CountText}";
 }
 
-sealed class MoveItem
+sealed class MoveItem : INotifyPropertyChanged
 {
   readonly Places places;
-  public MoveItem(Run? run, MoveRecord record, Places places) => (Run, Record, this.places) = (run, record, places);
+  // The paths the user unticked. Null for a file of a run: there is nothing left to choose.
+  readonly HashSet<string>? unticked;
+
+  public MoveItem(Run? run, MoveRecord record, Places places, HashSet<string>? unticked = null) =>
+    (Run, Record, this.places, this.unticked) = (run, record, places, unticked);
+
+  public event PropertyChangedEventHandler? PropertyChanged;
+  public bool CanChoose => unticked is not null;
+
+  public bool IsIncluded
+  {
+    get => unticked is null || !unticked.Contains(Record.Move.Source);
+    set
+    {
+      if (unticked is null || value == IsIncluded) return;
+      if (value) unticked.Remove(Record.Move.Source);
+      else unticked.Add(Record.Move.Source);
+      PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsIncluded)));
+    }
+  }
 
   public Run? Run { get; }
   public MoveRecord Record { get; }
